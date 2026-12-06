@@ -6,18 +6,14 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <ApplicationIcon>assets\hoco-keepalive.ico</ApplicationIcon>
-    <AssemblyName>Keep Alive</AssemblyName>
+    <AssemblyName>HOCO KeepAlive</AssemblyName>
     <RootNamespace>HocoKeepAlive</RootNamespace>
-    <Version>1.0.4</Version>
-    <FileVersion>1.0.4.0</FileVersion>
-    <AssemblyVersion>1.0.4.0</AssemblyVersion>
+    <Version>1.0.2</Version>
+    <FileVersion>1.0.2.0</FileVersion>
+    <AssemblyVersion>1.0.2.0</AssemblyVersion>
     <Description>Silent Bluetooth audio keep-alive utility</Description>
     <Company>Raiyan</Company>
-    <Product>Keep Alive</Product>
-    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <ApplicationVisualStyles>true</ApplicationVisualStyles>
-    <ApplicationUseCompatibleTextRendering>false</ApplicationUseCompatibleTextRendering>
-    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Product>HOCO KeepAlive</Product>
     <DefaultItemExcludes>$(DefaultItemExcludes);tests\**;node_modules\**;dist\**;web\**</DefaultItemExcludes>
   </PropertyGroup>
 

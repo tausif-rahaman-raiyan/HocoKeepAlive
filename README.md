@@ -52,7 +52,6 @@ Many Bluetooth speakers—including the HOCO HC22—incorporate aggressive power
 - **System Tray Native**: Runs silently in the Windows taskbar notification area; double-click the tray icon to open the status dashboard.
 - **Audio Output Selection**: Easily select the HOCO HC22 or any connected Windows playback device.
 - **Graceful Error Recovery**: Detects when devices disconnect or become unavailable without crashing or looping indefinitely.
-- **Call-Friendly Audio Handoff**: When foreground playback is detected, releases the keep-alive output handle instead of leaving it paused, giving Windows a better chance to switch a Bluetooth headset/speakerphone to its hands-free profile for microphone calls; it resumes after playback becomes quiet.
 - **Optional Windows Sign-in Startup**: Start automatically when logging into Windows via clean user registry configuration.
 - **Single Instance Enforcement**: Protects against running multiple conflicting instances.
 
@@ -60,10 +59,10 @@ Many Bluetooth speakers—including the HOCO HC22—incorporate aggressive power
 
 ## Download & Deliverables
 
-A single sequential GitHub Actions workflow builds and packages all Windows deliverables together on each push, pull request, or manual run. Release assets are published from that same workflow when requested or when a version tag is pushed. The installer keeps the existing AppId and install directory so version 1.0.4 is designed to update the existing installation in place:
+Every commit and tag triggers an automated, sequential GitHub Actions workflow that produces three verified deliverables:
 
-1. **`HOCO-KeepAlive-Setup-1.0.4.exe`**: Clean Inno Setup installer with optional desktop shortcut and startup registration.
-2. **`HOCO-KeepAlive-Portable-1.0.4-win-x64.zip`**: Zero-install portable edition.
+1. **`HOCO-KeepAlive-Setup-1.0.0.exe`**: Clean Inno Setup installer with optional desktop shortcut and startup registration.
+2. **`HocoKeepAlive-Windows-x64.zip`**: Zero-install portable edition.
 3. **`HOCO KeepAlive.exe`**: Self-contained single-file executable.
 
 ### How to Download from GitHub Actions
@@ -73,13 +72,13 @@ A single sequential GitHub Actions workflow builds and packages all Windows deli
 4. Download the **`HocoKeepAlive-Windows`** artifact ZIP containing all three files.
 
 ### How to Install from a GitHub Release
-When a release tag like `v1.0.4` is published, the setup executable, portable ZIP, and standalone EXE are attached directly to the release page.
+When a release tag like `v1.0.0` is published, the setup executable and portable ZIP are attached directly to the release page.
 
 ---
 
 ## Installation & Setup
 
-1. Download **`HOCO-KeepAlive-Setup-1.0.4.exe`**.
+1. Download **`HOCO-KeepAlive-Setup-1.0.0.exe`**.
 2. Run the installer (runs with standard user privileges; no administrator rights required).
 3. Follow the wizard prompts to optionally add a desktop shortcut or enable launch on Windows sign-in.
 4. Click **Finish** to launch HOCO KeepAlive.
@@ -89,7 +88,7 @@ When a release tag like `v1.0.4` is published, the setup executable, portable ZI
 ## Portable Mode
 
 If you prefer not to install:
-1. Download **`HOCO-KeepAlive-Portable-1.0.4-win-x64.zip`**.
+1. Download **`HocoKeepAlive-Windows-x64.zip`**.
 2. Extract the ZIP into any user folder (e.g., `Documents\HOCO KeepAlive`).
 3. Double-click **`HOCO KeepAlive.exe`**.
 4. Settings are stored in your per-user `%APPDATA%\HocoKeepAlive\settings.json` file.
@@ -136,7 +135,6 @@ To have HOCO KeepAlive launch automatically when you sign in to Windows:
 
 ## Known Limitations & Disclaimers
 
-- **Bluetooth microphone compatibility:** Classic Bluetooth devices commonly cannot provide high-quality stereo A2DP playback and the hands-free microphone profile at the same time. HOCO KeepAlive now releases its playback handle when other output audio is detected, but Windows/driver/device profile switching still controls microphone availability. If a WhatsApp call still reports no microphone, stop Keep-Alive for the call and select the device's **Hands-Free / Headset** microphone in Windows and WhatsApp. This app does not capture, route, or modify microphone audio.
 - **Firmware Hard Sleeps**: Some Bluetooth speaker models or firmware revisions have strict internal power-off timers that measure audio sample amplitude directly in hardware. If zero amplitude is detected for 10-15 minutes, the hardware may shut off regardless of an active connection.
 - **Physical Disconnections**: This software cannot prevent disconnects caused by low battery, excessive distance, radio frequency interference, or Windows entering Sleep / Modern Standby.
 - **No Inaudible Tone Guarantee**: This utility uses absolute zero PCM (`0x00`), which is completely silent. It does not inject ultrasonic or sub-audible dither tones that could distort your hardware.

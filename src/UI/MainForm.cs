@@ -1,95 +1,82 @@
 using System.Diagnostics;
-using System.Drawing.Drawing2D;
 using HocoKeepAlive.Audio;
 using HocoKeepAlive.Configuration;
 using HocoKeepAlive.Diagnostics;
-using HocoKeepAlive.UI.Controls;
 
 namespace HocoKeepAlive.UI;
 
 public sealed class MainForm : Form
 {
-    // Modern Dark & Crimson Design System Tokens (matching reference audio suite UI)
-    public static readonly Color BgMain = Color.FromArgb(12, 13, 18);              // #0C0D12 deep obsidian
-    public static readonly Color BgSidebar = Color.FromArgb(16, 17, 24);           // #101118 dark matte slate
-    public static readonly Color SurfacePrimary = Color.FromArgb(22, 24, 34);       // #161822 card surface
-    public static readonly Color SurfaceSecondary = Color.FromArgb(28, 30, 44);     // #1C1E2C elevated panel
-    public static readonly Color SurfaceHover = Color.FromArgb(36, 39, 56);         // #242738 card hover
-    public static readonly Color AccentCrimson = Color.FromArgb(230, 57, 86);       // #E63956 vivid crimson rose
-    public static readonly Color AccentCrimsonGlow = Color.FromArgb(255, 75, 114);  // #FF4B72 glowing rose accent
-    public static readonly Color AccentCrimsonPill = Color.FromArgb(46, 20, 28);    // #2E141C active pill bg
-    public static readonly Color AccentLavender = Color.FromArgb(201, 213, 255);    // #C9D5FF soft lavender
-    public static readonly Color BorderColor = Color.FromArgb(38, 41, 58);          // #26293A card border
-    public static readonly Color BorderSubtle = Color.FromArgb(28, 30, 42);         // #1C1E2A inner border
-    public static readonly Color TextPrimary = Color.FromArgb(248, 249, 252);       // #F8F9FC bright white
-    public static readonly Color TextSecondary = Color.FromArgb(154, 161, 180);     // #9AA1B4 slate gray
-    public static readonly Color TextMuted = Color.FromArgb(100, 108, 128);         // #646C80 muted gray
-    public static readonly Color ColorSuccess = Color.FromArgb(16, 185, 129);       // #10B981 emerald
-    public static readonly Color ColorWarning = Color.FromArgb(245, 158, 11);       // #F59E0B amber
-    public static readonly Color ColorMeeting = Color.FromArgb(239, 68, 68);        // #EF4444 meeting rose
+    // Design System Tokens
+    public static readonly Color BgMain = Color.FromArgb(14, 18, 32);        // #0E1220
+    public static readonly Color BgSidebar = Color.FromArgb(17, 23, 39);     // #111727
+    public static readonly Color SurfacePrimary = Color.FromArgb(23, 31, 50); // #171F32
+    public static readonly Color SurfaceSecondary = Color.FromArgb(29, 40, 64); // #1D2840
+    public static readonly Color SurfaceHover = Color.FromArgb(37, 49, 75);  // #25314B
+    public static readonly Color TextPrimary = Color.FromArgb(245, 247, 255); // #F5F7FF
+    public static readonly Color TextSecondary = Color.FromArgb(167, 178, 200); // #A7B2C8
+    public static readonly Color TextMuted = Color.FromArgb(119, 131, 157);   // #77839D
+    public static readonly Color AccentLavender = Color.FromArgb(201, 213, 255); // #C9D5FF
+    public static readonly Color BorderColor = Color.FromArgb(43, 54, 80);     // #2B3650
+    public static readonly Color ColorSuccess = Color.FromArgb(74, 222, 128);   // #4ADE80
+    public static readonly Color ColorWarning = Color.FromArgb(251, 191, 36);   // #FBBF24
+    public static readonly Color ColorError = Color.FromArgb(251, 113, 133);    // #FB7185
+    public static readonly Color ColorInfo = Color.FromArgb(125, 211, 252);     // #7DD3FC
 
     private readonly AudioKeepAliveService _audioService;
     private readonly AppSettings _settings;
     private readonly Action _onExit;
-    private readonly Icon _appIcon;
 
     private readonly Panel _sidebarPanel;
     private readonly Panel _contentContainer;
     private readonly Label _lblTopStatusPill;
-    private readonly Button _btnTopQuickToggle;
+    private readonly Label _lblTopDeviceLabel;
     private readonly System.Windows.Forms.Timer _statsTimer;
-    private readonly System.Windows.Forms.Timer _resizeDebounceTimer = new() { Interval = 100 };
+    private readonly System.Windows.Forms.Timer _resizeDebounceTimer = new() { Interval = 120 };
 
-    // Waveform Visualizer
-    private WaveformVisualizer? _waveformVisualizer;
-
-    // Navigation Buttons (Dashboard, Smart Controls, Audio Devices, Call Protection, Settings, About)
+    // Navigation Buttons (5 clean pages)
     private readonly List<Button> _navButtons = new();
-    private string _activePage = "Dashboard";
+    private string _activePage = "Overview";
 
-    // Dynamic Dashboard Controls
-    private Label? _lblStatBattery;
-    private Label? _lblStatDevice;
-    private Label? _lblWaveContext;
+    // Controls on Overview Page
+    private Label? _lblStateTitle;
+    private Label? _lblStateDesc;
     private Button? _btnOverviewToggle;
+    private Label? _lblOverviewDuration;
+    private Label? _lblOverviewDeviceName;
+    private Label? _lblOverviewDeviceBadge;
 
     public MainForm(AudioKeepAliveService audioService, AppSettings settings, Icon appIcon, Action onExit)
     {
         _audioService = audioService;
         _settings = settings;
-        _appIcon = appIcon;
         _onExit = onExit;
 
         Icon = appIcon;
-        Text = "Bluetooth KeepAlive";
-        ClientSize = new Size(1160, 750);
-        MinimumSize = new Size(920, 600);
+        Text = "HOCO KeepAlive";
+        ClientSize = new Size(1100, 720);
+        MinimumSize = new Size(880, 580);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = BgMain;
         ForeColor = TextPrimary;
         Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
-        AutoScaleMode = AutoScaleMode.Dpi;
 
         SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint, true);
 
-        // Compute DPI scaling multiplier
-        float dpiScale = DeviceDpi / 96f;
-        int sidebarWidth = (int)(236 * dpiScale);
-
-        // --- Sidebar (Left) ---
+        // --- Sidebar (Left, 224px) ---
         _sidebarPanel = new Panel
         {
             Dock = DockStyle.Left,
-            Width = sidebarWidth,
+            Width = 224,
             BackColor = BgSidebar,
             Padding = new Padding(0)
         };
 
-        // Sidebar Header / Brand
+        // Sidebar Header
         var pnlBrand = new Panel
         {
             Dock = DockStyle.Top,
-            Height = (int)(82 * dpiScale),
+            Height = 78,
             Padding = new Padding(18, 16, 18, 12),
             BackColor = BgSidebar
         };
@@ -98,37 +85,37 @@ public sealed class MainForm : Form
         {
             Image = appIcon.ToBitmap(),
             SizeMode = PictureBoxSizeMode.Zoom,
-            Size = new Size((int)(38 * dpiScale), (int)(38 * dpiScale)),
+            Size = new Size(38, 38),
             Location = new Point(16, 20),
             BackColor = BgSidebar
         };
 
         var lblBrandName = new Label
         {
-            Text = "Bluetooth KeepAlive",
+            Text = "HOCO KeepAlive",
             ForeColor = TextPrimary,
-            Font = new Font("Segoe UI", 11F, FontStyle.Bold),
-            Location = new Point((int)(62 * dpiScale), 17),
+            Font = new Font("Segoe UI Semibold", 11F, FontStyle.Bold),
+            Location = new Point(62, 17),
             AutoSize = true
         };
 
         var lblBrandSub = new Label
         {
-            Text = "Audio Suite · v1.0.4",
+            Text = "Bluetooth Audio Utility · v1.0.2",
             ForeColor = TextMuted,
-            Font = new Font("Segoe UI", 8F),
-            Location = new Point((int)(63 * dpiScale), 41),
+            Font = new Font("Segoe UI", 7.8F),
+            Location = new Point(63, 41),
             AutoSize = true
         };
 
-        var brandAccentGlow = new Panel
+        var brandAccent = new Panel
         {
-            BackColor = AccentCrimson,
-            Size = new Size(3, (int)(34 * dpiScale)),
+            BackColor = AccentLavender,
+            Size = new Size(3, 34),
             Location = new Point(7, 22)
         };
 
-        pnlBrand.Controls.Add(brandAccentGlow);
+        pnlBrand.Controls.Add(brandAccent);
         pnlBrand.Controls.Add(brandIcon);
         pnlBrand.Controls.Add(lblBrandName);
         pnlBrand.Controls.Add(lblBrandSub);
@@ -142,79 +129,51 @@ public sealed class MainForm : Form
             AutoScroll = false
         };
 
-        AddNavButton(pnlNav, "Dashboard", "Dashboard", 0, dpiScale);
-        AddNavButton(pnlNav, "Smart Controls", "Smart Controls", 1, dpiScale);
-        AddNavButton(pnlNav, "Audio Devices", "Audio Devices", 2, dpiScale);
-        AddNavButton(pnlNav, "Settings", "Settings", 3, dpiScale);
+        AddNavButton(pnlNav, "Overview", 0);
+        AddNavButton(pnlNav, "Audio Device", 1);
+        AddNavButton(pnlNav, "Keep-Alive Engine", 2);
+        AddNavButton(pnlNav, "Settings", 3);
+        AddNavButton(pnlNav, "About & Updates", 4);
 
-        // Sidebar Footer User / Developer Card (Tausif Rahaman Raiyan)
+        // Sidebar Footer
         var pnlSidebarFooter = new Panel
         {
             Dock = DockStyle.Bottom,
-            Height = (int)(92 * dpiScale),
+            Height = 64,
             BackColor = BgSidebar,
-            Padding = new Padding(14, 8, 14, 12)
+            Padding = new Padding(16, 8, 16, 8)
         };
 
-        var cardProfile = new Panel
+        var lblAutoConnectStatus = new Label
         {
-            Dock = DockStyle.Fill,
-            BackColor = Color.FromArgb(20, 22, 32),
-            Padding = new Padding(12, 10, 12, 10),
-            Cursor = Cursors.Hand
-        };
-        cardProfile.Paint += (s, e) =>
-        {
-            using var pen = new Pen(BorderColor);
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using var path = CreateRoundedRectanglePath(new Rectangle(0, 0, cardProfile.Width - 1, cardProfile.Height - 1), 8);
-            e.Graphics.DrawPath(pen, path);
-        };
-        cardProfile.Click += (_, _) => OpenUrl("https://github.com/tausif-rahaman-raiyan");
-
-        var picDevAvatar = new PictureBox
-        {
-            Image = appIcon.ToBitmap(),
-            SizeMode = PictureBoxSizeMode.Zoom,
-            Size = new Size(26, 26),
-            Location = new Point(10, 14),
-            BackColor = Color.Transparent
-        };
-        picDevAvatar.Click += (_, _) => OpenUrl("https://github.com/tausif-rahaman-raiyan");
-
-        var lblDevName = new Label
-        {
-            Text = "Tausif Rahaman Raiyan",
-            ForeColor = TextPrimary,
-            Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
-            Location = new Point(42, 11),
-            AutoSize = true,
-            BackColor = Color.Transparent
-        };
-        lblDevName.Click += (_, _) => OpenUrl("https://github.com/tausif-rahaman-raiyan");
-
-        var lblProjectLink = new Label
-        {
-            Text = "● Made by Raiyan",
+            Text = "● Auto-Reconnect: Active",
             ForeColor = ColorSuccess,
-            Font = new Font("Segoe UI", 7.8F),
-            Location = new Point(42, 30),
-            AutoSize = true,
-            BackColor = Color.Transparent
+            Font = new Font("Segoe UI", 7.8F, FontStyle.Bold),
+            Dock = DockStyle.Top,
+            Height = 18
         };
-        lblProjectLink.Click += (_, _) => OpenUrl("https://github.com/tausif-rahaman-raiyan");
 
-        cardProfile.Controls.Add(picDevAvatar);
-        cardProfile.Controls.Add(lblDevName);
-        cardProfile.Controls.Add(lblProjectLink);
-        pnlSidebarFooter.Controls.Add(cardProfile);
+        var lnkGithub = new LinkLabel
+        {
+            Text = "GitHub Repository",
+            LinkColor = AccentLavender,
+            VisitedLinkColor = AccentLavender,
+            Font = new Font("Segoe UI", 8F),
+            Dock = DockStyle.Bottom,
+            Height = 18
+        };
+        lnkGithub.LinkClicked += (_, _) => OpenUrl("https://github.com/tausif-rahaman-raiyan/HocoKeepAlive");
 
-        // Order docking in sidebar
+        pnlSidebarFooter.Controls.Add(lblAutoConnectStatus);
+        pnlSidebarFooter.Controls.Add(lnkGithub);
+
+        // In WinForms docking:
+        // Adding in order (Fill, Bottom, Top) puts Top at index 0, Bottom at index 1, Fill at index 2.
+        // Index 0 docks Top (0 to 78), Index 1 docks Bottom (Height-64 to Height), Index 2 fills the rest.
         _sidebarPanel.Controls.Clear();
-        _sidebarPanel.Controls.Add(pnlBrand);
-        _sidebarPanel.Controls.Add(pnlSidebarFooter);
         _sidebarPanel.Controls.Add(pnlNav);
-        pnlNav.BringToFront();
+        _sidebarPanel.Controls.Add(pnlSidebarFooter);
+        _sidebarPanel.Controls.Add(pnlBrand);
 
         // --- Main Content Area (Right) ---
         var pnlMainArea = new Panel
@@ -223,84 +182,55 @@ public sealed class MainForm : Form
             BackColor = BgMain
         };
 
-        // Top Status Header (Matching Reference App Header)
+        // Top Status Header (Matching Web UI)
         var pnlTopHeader = new Panel
         {
             Dock = DockStyle.Top,
-            Height = (int)(62 * dpiScale),
+            Height = 56,
             BackColor = BgMain,
-            Padding = new Padding((int)(28 * dpiScale), 12, (int)(28 * dpiScale), 12)
-        };
-        pnlTopHeader.Paint += (s, e) =>
-        {
-            using var pen = new Pen(BorderSubtle);
-            e.Graphics.DrawLine(pen, 0, pnlTopHeader.Height - 1, pnlTopHeader.Width, pnlTopHeader.Height - 1);
+            Padding = new Padding(28, 14, 28, 14)
         };
 
-        var lblHeaderBrand = new Label
+        _lblTopDeviceLabel = new Label
         {
-            Text = "Bluetooth KeepAlive  /  Professional Audio Suite · v1.0.4",
-            Font = new Font("Segoe UI", 9.2F, FontStyle.Regular),
+            Text = "Playback Output: " + _settings.PreferredDeviceName,
+            Font = new Font("Segoe UI", 9F),
             ForeColor = TextSecondary,
-            Location = new Point((int)(28 * dpiScale), 20),
+            Location = new Point(28, 18),
             AutoSize = true
         };
-        pnlTopHeader.Controls.Add(lblHeaderBrand);
+        pnlTopHeader.Controls.Add(_lblTopDeviceLabel);
 
-        // Quick Settings Gear Button (Right)
-        var btnSettingsGear = new Button
+        _lblTopStatusPill = new Label
         {
-            Text = "⚙",
-            Font = new Font("Segoe UI", 12F),
-            ForeColor = TextSecondary,
-            BackColor = SurfacePrimary,
-            FlatStyle = FlatStyle.Flat,
-            Size = new Size(38, 36),
-            Dock = DockStyle.Right,
-            Cursor = Cursors.Hand
+            Text = "STOPPED",
+            Font = new Font("Segoe UI", 8F, FontStyle.Bold),
+            ForeColor = TextMuted,
+            BackColor = SurfaceSecondary,
+            TextAlign = ContentAlignment.MiddleCenter,
+            Size = new Size(130, 28),
+            Dock = DockStyle.Right
         };
-        btnSettingsGear.FlatAppearance.BorderSize = 0;
-        btnSettingsGear.FlatAppearance.MouseOverBackColor = SurfaceHover;
-        btnSettingsGear.Click += (_, _) => NavigateTo("Settings");
-        pnlTopHeader.Controls.Add(btnSettingsGear);
+        pnlTopHeader.Controls.Add(_lblTopStatusPill);
 
-        // Quick Action Start/Stop in Header
-        _btnTopQuickToggle = new Button
-        {
-            Text = "Start Keep-Alive",
-            Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
-            ForeColor = Color.White,
-            BackColor = AccentCrimson,
-            FlatStyle = FlatStyle.Flat,
-            Size = new Size(136, 36),
-            Dock = DockStyle.Right,
-            Cursor = Cursors.Hand,
-            Margin = new Padding(0, 0, 12, 0)
-        };
-        _btnTopQuickToggle.FlatAppearance.BorderSize = 0;
-        _btnTopQuickToggle.FlatAppearance.MouseOverBackColor = AccentCrimsonGlow;
-        _btnTopQuickToggle.Click += (_, _) => _audioService.Toggle();
-        pnlTopHeader.Controls.Add(_btnTopQuickToggle);
-
-        _lblTopStatusPill = new Label(); // Keep instance for state listener safety without docking
-
-        // Bottom Watermark Bar with Link
+        // Bottom Watermark Bar (Requested by user: "niche ekta watermark add kre dao with github icon and link")
         var pnlWatermark = new Panel
         {
             Dock = DockStyle.Bottom,
             Height = 32,
-            BackColor = Color.FromArgb(10, 11, 16),
-            Padding = new Padding((int)(28 * dpiScale), 0, (int)(28 * dpiScale), 0)
+            BackColor = Color.FromArgb(11, 15, 25),
+            Padding = new Padding(28, 0, 28, 0)
         };
+
         pnlWatermark.Paint += (s, e) =>
         {
-            using var pen = new Pen(BorderSubtle);
+            using var pen = new Pen(BorderColor);
             e.Graphics.DrawLine(pen, 0, 0, pnlWatermark.Width, 0);
         };
 
         var lblWatermarkText = new Label
         {
-            Text = "Bluetooth KeepAlive v1.0.4 • Developed by Tausif Rahaman Raiyan",
+            Text = "HOCO KeepAlive v1.0.2 • Developed by Tausif Rahaman Raiyan",
             ForeColor = TextMuted,
             Font = new Font("Segoe UI", 8F),
             Dock = DockStyle.Left,
@@ -310,7 +240,7 @@ public sealed class MainForm : Form
 
         var lnkWatermarkGithub = new LinkLabel
         {
-            Text = "github.com/tausif-rahaman-raiyan/Bluetooth-KeepAlive",
+            Text = "github.com/tausif-rahaman-raiyan/HocoKeepAlive",
             LinkColor = AccentLavender,
             ActiveLinkColor = Color.White,
             VisitedLinkColor = AccentLavender,
@@ -320,24 +250,23 @@ public sealed class MainForm : Form
             AutoSize = true,
             Cursor = Cursors.Hand
         };
-        lnkWatermarkGithub.LinkClicked += (_, _) => OpenUrl("https://github.com/tausif-rahaman-raiyan/Bluetooth-KeepAlive");
+        lnkWatermarkGithub.LinkClicked += (_, _) => OpenUrl("https://github.com/tausif-rahaman-raiyan/HocoKeepAlive");
 
         pnlWatermark.Controls.Add(lblWatermarkText);
         pnlWatermark.Controls.Add(lnkWatermarkGithub);
 
-        // Outer Content Container (Scrollbar only at extreme right if needed)
+        // Outer Content Container: ONLY scrollable container, scrollbar always at the right edge
         _contentContainer = new Panel
         {
             Dock = DockStyle.Fill,
             BackColor = BgMain,
-            Padding = new Padding(0, 0, 0, 20),
+            Padding = new Padding(0, 0, 0, 16),
             AutoScroll = true
         };
         EnableDoubleBuffering(_contentContainer);
         EnableDoubleBuffering(_sidebarPanel);
 
-        // Responsive instant re-layout on resize and maximize
-        _resizeDebounceTimer.Interval = 25;
+        // Adjust card widths on window resize / maximize with clean debouncing
         _resizeDebounceTimer.Tick += (_, _) =>
         {
             _resizeDebounceTimer.Stop();
@@ -353,27 +282,7 @@ public sealed class MainForm : Form
             _resizeDebounceTimer.Start();
         };
 
-        ResizeEnd += (_, _) =>
-        {
-            _resizeDebounceTimer.Stop();
-            if (!IsDisposed && !Disposing)
-            {
-                RenderCurrentPage();
-            }
-        };
-
-        SizeChanged += (_, _) =>
-        {
-            if (WindowState == FormWindowState.Maximized || WindowState == FormWindowState.Normal)
-            {
-                _resizeDebounceTimer.Stop();
-                if (!IsDisposed && !Disposing)
-                {
-                    RenderCurrentPage();
-                }
-            }
-        };
-
+        // Add to pnlMainArea in WinForms docking order: Fill first, then Bottom, then Top
         pnlMainArea.Controls.Clear();
         pnlMainArea.Controls.Add(_contentContainer);
         pnlMainArea.Controls.Add(pnlWatermark);
@@ -401,19 +310,19 @@ public sealed class MainForm : Form
         _statsTimer = new System.Windows.Forms.Timer { Interval = 1000 };
         _statsTimer.Tick += (_, _) =>
         {
-            if (_audioService.State == AudioEngineState.Running && _lblWaveContext != null)
+            if (_audioService.State == AudioEngineState.Running && _lblOverviewDuration != null)
             {
                 var dur = _audioService.RunningDuration;
                 if (dur.HasValue)
                 {
-                    _lblWaveContext.Text = $"{_settings.PreferredDeviceName} • Session: {FormatTime(dur.Value)}";
+                    _lblOverviewDuration.Text = FormatTime(dur.Value);
                 }
             }
         };
         _statsTimer.Start();
 
-        // Initial navigation to Dashboard
-        NavigateTo("Dashboard");
+        // Load default page
+        NavigateTo("Overview");
         UpdateEngineDisplay();
     }
 
@@ -426,21 +335,23 @@ public sealed class MainForm : Form
 
     private (int Width, int Left) GetResponsiveLayout()
     {
-        float dpiScale = DeviceDpi / 96f;
-        int horizontalMargin = (int)(24 * dpiScale);
-        int viewport = Math.Max(320, _contentContainer.ClientSize.Width);
-        int width = Math.Max(280, viewport - (horizontalMargin * 2));
-        return (width, horizontalMargin);
+        // Smooth responsive container centering:
+        // Capped at 1040px max width (matching web max-w-5xl), centered horizontally in full-screen/maximized mode
+        int available = _contentContainer.ClientSize.Width - 64;
+        if (available < 600) available = 600;
+        int width = Math.Min(1040, available);
+        int left = Math.Max(28, (_contentContainer.ClientSize.Width - width) / 2);
+        return (width, left);
     }
 
-    private void AddNavButton(Panel container, string displayText, string pageTag, int index, float dpiScale)
+    private void AddNavButton(Panel container, string title, int index)
     {
         var btn = new Button
         {
-            Text = "   " + displayText,
-            Tag = pageTag,
-            Size = new Size((int)(212 * dpiScale), (int)(42 * dpiScale)),
-            Location = new Point((int)(12 * dpiScale), (int)((12 + index * 48) * dpiScale)),
+            Text = "   " + title,
+            Tag = title,
+            Size = new Size(204, 42),
+            Location = new Point(10, 10 + (index * 48)),
             FlatStyle = FlatStyle.Flat,
             Font = new Font("Segoe UI", 9F, FontStyle.Regular),
             ForeColor = TextSecondary,
@@ -450,7 +361,7 @@ public sealed class MainForm : Form
         };
         btn.FlatAppearance.BorderSize = 0;
         btn.FlatAppearance.MouseOverBackColor = SurfaceHover;
-        btn.Click += (_, _) => NavigateTo(pageTag);
+        btn.Click += (_, _) => NavigateTo(title);
 
         _navButtons.Add(btn);
         container.Controls.Add(btn);
@@ -458,35 +369,14 @@ public sealed class MainForm : Form
 
     public void NavigateTo(string pageTitle)
     {
-        // Support legacy page titles for backwards compatibility
-        if (pageTitle == "Overview") pageTitle = "Dashboard";
-        if (pageTitle == "Audio Device") pageTitle = "Audio Devices";
-        if (pageTitle == "Keep-Alive Engine") pageTitle = "Smart Controls";
-
         _activePage = pageTitle;
 
         foreach (var b in _navButtons)
         {
-            string? tag = b.Tag as string;
-            bool isActive = string.Equals(tag, pageTitle, StringComparison.Ordinal);
-
-            if (isActive)
-            {
-                b.ForeColor = AccentCrimsonGlow;
-                b.BackColor = AccentCrimsonPill;
-                b.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-                // Active indicator dot on right side like reference UI
-                string plainText = b.Text.Replace("  ●", "").Trim();
-                b.Text = "   " + plainText + "   ●";
-            }
-            else
-            {
-                b.ForeColor = TextSecondary;
-                b.BackColor = BgSidebar;
-                b.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
-                string plainText = b.Text.Replace("  ●", "").Trim();
-                b.Text = "   " + plainText;
-            }
+            bool isActive = string.Equals(b.Tag as string, pageTitle, StringComparison.Ordinal);
+            b.ForeColor = isActive ? AccentLavender : TextSecondary;
+            b.BackColor = isActive ? SurfacePrimary : BgSidebar;
+            b.Font = new Font("Segoe UI", 9F, isActive ? FontStyle.Bold : FontStyle.Regular);
         }
 
         RenderCurrentPage();
@@ -496,493 +386,313 @@ public sealed class MainForm : Form
     private void RenderCurrentPage()
     {
         _contentContainer.SuspendLayout();
-        _contentContainer.AutoScrollPosition = new Point(0, 0);
         _contentContainer.Controls.Clear();
 
         switch (_activePage)
         {
-            case "Dashboard":
             case "Overview":
-                RenderDashboardPage();
+                RenderOverviewPage();
                 break;
-            case "Smart Controls":
-            case "Keep-Alive Engine":
-                RenderEnginePage();
-                break;
-            case "Audio Devices":
             case "Audio Device":
                 RenderAudioDevicePage();
                 break;
-            case "Call Protection":
-                RenderCallProtectionPage();
+            case "Keep-Alive Engine":
+                RenderEnginePage();
                 break;
             case "Settings":
                 RenderSettingsPage();
                 break;
             case "About & Updates":
-            case "About & Firmware":
                 RenderAboutPage();
                 break;
             default:
-                RenderDashboardPage();
+                RenderOverviewPage();
                 break;
-        }
-
-        // Measure actual rendered content height to remove side scrollbars when content fits in window
-        int maxBottom = 0;
-        foreach (Control c in _contentContainer.Controls)
-        {
-            maxBottom = Math.Max(maxBottom, c.Bottom + (int)(16 * (DeviceDpi / 96f)));
-        }
-
-        if (maxBottom <= _contentContainer.ClientSize.Height)
-        {
-            _contentContainer.AutoScroll = false;
-            _contentContainer.VerticalScroll.Visible = false;
-            _contentContainer.VerticalScroll.Enabled = false;
-            _contentContainer.HorizontalScroll.Visible = false;
-            _contentContainer.HorizontalScroll.Enabled = false;
-        }
-        else
-        {
-            _contentContainer.AutoScroll = true;
-            _contentContainer.HorizontalScroll.Visible = false;
-            _contentContainer.HorizontalScroll.Enabled = false;
         }
 
         _contentContainer.ResumeLayout(true);
     }
 
     // ==========================================
-    // 1. DASHBOARD PAGE (Matching user reference audio suite)
+    // 1. OVERVIEW PAGE
     // ==========================================
-    private void RenderDashboardPage()
+    private void RenderOverviewPage()
     {
         var (contentWidth, leftOffset) = GetResponsiveLayout();
-        float dpiScale = DeviceDpi / 96f;
 
+        // Single panel: AutoScroll is FALSE here, so no middle scrollbars ever appear!
         var pnl = new Panel
         {
             Width = contentWidth,
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             AutoScroll = false,
-            Location = new Point(leftOffset, (int)(20 * dpiScale))
+            Location = new Point(leftOffset, 16)
         };
 
         int curY = 0;
 
-        // Dashboard Header
+        // Title
         var lblTitle = new Label
         {
-            Text = "Dashboard",
-            Font = new Font("Segoe UI", 22F, FontStyle.Bold),
+            Text = "Overview",
+            Font = new Font("Segoe UI", 18F, FontStyle.Bold),
             ForeColor = TextPrimary,
             Location = new Point(0, curY),
             AutoSize = true
         };
         pnl.Controls.Add(lblTitle);
-        curY += (int)(38 * dpiScale);
+        curY += 34;
 
         var lblSub = new Label
         {
-            Text = "Monitor and control your audio environment",
-            Font = new Font("Segoe UI", 10F),
-            ForeColor = TextSecondary,
-            Location = new Point(2, curY),
+            Text = "Ready to keep audio active. Maintains your Bluetooth speaker connection through quiet moments.",
+            Font = new Font("Segoe UI", 9.5F),
+            ForeColor = TextMuted,
+            Location = new Point(0, curY),
             AutoSize = true
         };
         pnl.Controls.Add(lblSub);
-        curY += (int)(32 * dpiScale);
+        curY += 30;
 
-        // --- 2 High-Impact Stat Metric Cards (Battery & Output Device) ---
-        int cardCount = 2;
-        int gap = (int)(18 * dpiScale);
-        int cardWidth = (contentWidth - gap * (cardCount - 1)) / cardCount;
-        int cardHeight = (int)(118 * dpiScale);
-
-        var pnlStatsGrid = new Panel
+        // --- Main Keep-Alive Card ---
+        var cardKeepAlive = new Panel
         {
             Location = new Point(0, curY),
-            Size = new Size(contentWidth, cardHeight),
-            BackColor = Color.Transparent
-        };
-
-        // Stat Card 1: Bluetooth Speaker Battery (Real-time Battery %)
-        _lblStatBattery = new Label();
-        pnlStatsGrid.Controls.Add(CreateStatCard(
-            0, cardWidth, cardHeight,
-            "🔋", "Speaker Battery",
-            "85%",
-            "↗ Connected",
-            _lblStatBattery,
-            ColorSuccess));
-
-        // Stat Card 2: Audio Playback Endpoint
-        _lblStatDevice = new Label();
-        pnlStatsGrid.Controls.Add(CreateStatCard(
-            cardWidth + gap, cardWidth, cardHeight,
-            "🎧", "Audio Playback Endpoint",
-            _settings.PreferredDeviceName,
-            "↗ Ready",
-            _lblStatDevice,
-            AccentCrimsonGlow));
-
-        pnl.Controls.Add(pnlStatsGrid);
-        curY += cardHeight + (int)(24 * dpiScale);
-
-        // --- Large Main Card: Current Audio Context with Glowing Waveform Ribbon ---
-        int waveCardHeight = (int)(270 * dpiScale);
-        var cardAudioContext = new Panel
-        {
-            Location = new Point(0, curY),
-            Size = new Size(contentWidth, waveCardHeight),
+            Size = new Size(contentWidth, 160),
             BackColor = SurfacePrimary,
-            Padding = new Padding((int)(20 * dpiScale))
-        };
-        cardAudioContext.Paint += (s, e) =>
-        {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using var pen = new Pen(BorderColor, 1.2f);
-            using var path = CreateRoundedRectanglePath(new Rectangle(0, 0, cardAudioContext.Width - 1, cardAudioContext.Height - 1), 14);
-            e.Graphics.DrawPath(pen, path);
+            Padding = new Padding(24)
         };
 
-        // Header of Waveform Card
-        var lblContextTitle = new Label
+        var lblStatusTag = new Label
         {
-            Text = "Current Audio Context",
-            Font = new Font("Segoe UI", 11F, FontStyle.Bold),
-            ForeColor = TextPrimary,
-            Location = new Point((int)(20 * dpiScale), (int)(16 * dpiScale)),
+            Text = "KEEP-ALIVE STATUS",
+            Font = new Font("Segoe UI", 8F, FontStyle.Bold),
+            ForeColor = AccentLavender,
+            Location = new Point(24, 18),
             AutoSize = true
         };
 
-        _lblWaveContext = new Label
+        _lblStateTitle = new Label
         {
-            Text = "● Connected Speaker: " + _settings.PreferredDeviceName,
-            Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
-            ForeColor = AccentCrimsonGlow,
-            Location = new Point((int)(20 * dpiScale), (int)(38 * dpiScale)),
-            Size = new Size(contentWidth - 200, 24)
-        };
-
-        var lblEnhancedBadge = new Label
-        {
-            Text = "⚡ Enhanced",
-            Font = new Font("Segoe UI", 8.2F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(254, 202, 202),
-            BackColor = Color.FromArgb(46, 20, 28),
-            TextAlign = ContentAlignment.MiddleCenter,
-            Size = new Size((int)(110 * dpiScale), 26),
-            Location = new Point(contentWidth - (int)(134 * dpiScale), (int)(18 * dpiScale)),
-            Anchor = AnchorStyles.Top | AnchorStyles.Right
-        };
-        lblEnhancedBadge.Paint += (s, e) =>
-        {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using var pen = new Pen(AccentCrimson, 1f);
-            using var path = CreateRoundedRectanglePath(new Rectangle(0, 0, lblEnhancedBadge.Width - 1, lblEnhancedBadge.Height - 1), 12);
-            e.Graphics.DrawPath(pen, path);
-        };
-
-        // Waveform Visualizer Control
-        int waveH = (int)(140 * dpiScale);
-        _waveformVisualizer = new WaveformVisualizer
-        {
-            Location = new Point((int)(20 * dpiScale), (int)(66 * dpiScale)),
-            Size = new Size(contentWidth - (int)(40 * dpiScale), waveH),
-            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
-            IsActive = _audioService.State == AudioEngineState.Running,
-            IsCallStandby = _audioService.State == AudioEngineState.PausedByCallOrMic
-        };
-
-        // Bottom Bar of Waveform Card: Optimization Status & Bar
-        int barY = (int)(66 * dpiScale) + waveH + (int)(14 * dpiScale);
-        var lblOptText = new Label
-        {
-            Text = "AI Optimization",
-            Font = new Font("Segoe UI", 8.5F),
-            ForeColor = TextSecondary,
-            Location = new Point((int)(20 * dpiScale), barY),
+            Text = "Ready to keep audio active",
+            Font = new Font("Segoe UI Semibold", 16F, FontStyle.Bold),
+            ForeColor = TextPrimary,
+            Location = new Point(22, 38),
             AutoSize = true
         };
 
-        var pnlProgressBar = new Panel
+        _lblStateDesc = new Label
         {
-            Location = new Point(contentWidth - (int)(240 * dpiScale), barY + 2),
-            Size = new Size((int)(160 * dpiScale), 10),
-            BackColor = Color.FromArgb(36, 40, 56),
-            Anchor = AnchorStyles.Top | AnchorStyles.Right
-        };
-        pnlProgressBar.Paint += (s, e) =>
-        {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            int fillW = _audioService.State == AudioEngineState.Running ? (int)(pnlProgressBar.Width * 0.87f) : (int)(pnlProgressBar.Width * 0.15f);
-            using var fillBrush = new SolidBrush(AccentCrimsonGlow);
-            using var path = CreateRoundedRectanglePath(new Rectangle(0, 0, fillW, pnlProgressBar.Height), 5);
-            e.Graphics.FillPath(fillBrush, path);
-        };
-
-        var lblProgressPct = new Label
-        {
-            Text = _audioService.State == AudioEngineState.Running ? "87%" : "0%",
-            Font = new Font("Segoe UI", 8.2F, FontStyle.Bold),
-            ForeColor = TextPrimary,
-            Location = new Point(contentWidth - (int)(72 * dpiScale), barY - 2),
-            AutoSize = true,
-            Anchor = AnchorStyles.Top | AnchorStyles.Right
-        };
-
-        cardAudioContext.Controls.Add(lblContextTitle);
-        cardAudioContext.Controls.Add(_lblWaveContext);
-        cardAudioContext.Controls.Add(lblEnhancedBadge);
-        cardAudioContext.Controls.Add(_waveformVisualizer);
-        cardAudioContext.Controls.Add(lblOptText);
-        cardAudioContext.Controls.Add(pnlProgressBar);
-        cardAudioContext.Controls.Add(lblProgressPct);
-
-        pnl.Controls.Add(cardAudioContext);
-        curY += waveCardHeight + (int)(24 * dpiScale);
-
-        // --- Active Applications Section ---
-        var lblSectionTitle = new Label
-        {
-            Text = "Bluetooth Speaker Battery & Audio Hardware",
-            Font = new Font("Segoe UI", 13F, FontStyle.Bold),
-            ForeColor = TextPrimary,
-            Location = new Point(0, curY),
-            AutoSize = true
-        };
-        pnl.Controls.Add(lblSectionTitle);
-        curY += (int)(26 * dpiScale);
-
-        var lblSectionSub = new Label
-        {
-            Text = "Real-time battery telemetry, device routing, and mic call-handoff status",
+            Text = "Start a lightweight silent stream to help prevent your Bluetooth speaker from disconnecting during pauses.",
             Font = new Font("Segoe UI", 9F),
             ForeColor = TextSecondary,
-            Location = new Point(2, curY),
-            AutoSize = true
+            Location = new Point(24, 72),
+            Size = new Size(Math.Max(300, contentWidth - 260), 38)
         };
-        pnl.Controls.Add(lblSectionSub);
-        curY += (int)(24 * dpiScale);
 
-        // 3 Feature / Action Panels
-        int trioGap = (int)(16 * dpiScale);
-        int trioWidth = (contentWidth - trioGap * 2) / 3;
-        int trioHeight = (int)(150 * dpiScale);
+        _btnOverviewToggle = new Button
+        {
+            Text = "Start Keep-Alive",
+            Size = new Size(180, 46),
+            Location = new Point(contentWidth - 210, 56),
+            Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Segoe UI", 10F, FontStyle.Bold),
+            ForeColor = BgMain,
+            BackColor = AccentLavender,
+            Cursor = Cursors.Hand
+        };
+        _btnOverviewToggle.FlatAppearance.BorderSize = 0;
+        _btnOverviewToggle.Click += (_, _) => _audioService.Toggle();
 
-        var pnlTrio = new Panel
+        cardKeepAlive.Controls.Add(lblStatusTag);
+        cardKeepAlive.Controls.Add(_lblStateTitle);
+        cardKeepAlive.Controls.Add(_lblStateDesc);
+        cardKeepAlive.Controls.Add(_btnOverviewToggle);
+        pnl.Controls.Add(cardKeepAlive);
+        curY += 176;
+
+        // --- Auto-Connect & Auto-Pair Banner ---
+        var pnlAutoConnect = new Panel
         {
             Location = new Point(0, curY),
-            Size = new Size(contentWidth, trioHeight),
-            BackColor = Color.Transparent
+            Size = new Size(contentWidth, 68),
+            BackColor = SurfaceSecondary,
+            Padding = new Padding(20, 14, 20, 14)
         };
 
-        // Panel 1: Bluetooth Soundbox Priority
-        pnlTrio.Controls.Add(CreateEndpointCard(
-            0, trioWidth, trioHeight,
-            "ᛒ Bluetooth Soundbox",
-            _settings.PreferredDeviceName,
-            "Target: " + _settings.PreferredDeviceName + " (A2DP High-Def)",
-            "Prioritize BT Soundbox",
-            ColorSuccess,
-            () =>
-            {
-                bool switched = _audioService.AutoSelectBluetoothSoundbox();
-                if (switched)
-                {
-                    _settings.PreferredDeviceNumber = _audioService.TargetDeviceNumber;
-                    _settings.PreferredDeviceName = _audioService.PreferredDeviceName;
-                    _settings.Save();
-                    RenderCurrentPage();
-                }
-                else
-                {
-                    MessageBox.Show("No active Bluetooth soundbox found. Turn on your Bluetooth speaker and pair it in Windows Bluetooth settings.", "Bluetooth Search", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                }
-            }));
+        var lblAutoTitle = new Label
+        {
+            Text = "Auto-Reconnect & Auto-Pair: Active",
+            Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+            ForeColor = ColorSuccess,
+            Location = new Point(18, 14),
+            AutoSize = true
+        };
 
-        // Panel 2: WhatsApp & Mic Call Protection
-        pnlTrio.Controls.Add(CreateEndpointCard(
-            trioWidth + trioGap, trioWidth, trioHeight,
-            "🛡 WhatsApp & Mic Protection",
-            "Auto-Handoff: Enabled",
-            "Releases audio instantly during calls to unblock microphone",
-            "Test Call Standby",
-            AccentLavender,
-            () =>
-            {
-                MessageBox.Show("Call Protection is actively monitoring Windows Communications capture sessions. When WhatsApp initiates a voice or video call, Keep Alive instantly releases the playback endpoint so your Bluetooth mic is never locked.", "Call Protection", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }));
+        var lblAutoDesc = new Label
+        {
+            Text = "Automatically reconnects silent stream when HOCO HC22 reconnects or wakes up from standby.",
+            Font = new Font("Segoe UI", 8.5F),
+            ForeColor = TextSecondary,
+            Location = new Point(18, 36),
+            AutoSize = true
+        };
 
-        // Panel 3: Auto-Reconnect Watchdog
-        _btnOverviewToggle = new Button();
-        pnlTrio.Controls.Add(CreateEndpointCard(
-            (trioWidth + trioGap) * 2, trioWidth, trioHeight,
-            "⚡ Keep-Alive Engine Control",
-            _audioService.State == AudioEngineState.Running ? "Stream: Running" : "Stream: Stopped",
-            "Keeps Bluetooth speaker awake during silent periods",
-            _audioService.State == AudioEngineState.Running ? "Stop Keep-Alive" : "Start Keep-Alive",
-            AccentCrimson,
-            () => _audioService.Toggle(),
-            _btnOverviewToggle));
+        var btnPairAssistant = new Button
+        {
+            Text = "Pair / Connect Speaker",
+            Location = new Point(contentWidth - 190, 18),
+            Size = new Size(170, 32),
+            Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            FlatStyle = FlatStyle.Flat,
+            BackColor = SurfaceHover,
+            ForeColor = AccentLavender,
+            Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnPairAssistant.FlatAppearance.BorderSize = 0;
+        btnPairAssistant.Click += (_, _) => _audioService.LaunchAutoPairAssistant();
 
-        pnl.Controls.Add(pnlTrio);
-        curY += trioHeight + (int)(32 * dpiScale);
+        pnlAutoConnect.Controls.Add(lblAutoTitle);
+        pnlAutoConnect.Controls.Add(lblAutoDesc);
+        pnlAutoConnect.Controls.Add(btnPairAssistant);
+        pnl.Controls.Add(pnlAutoConnect);
+        curY += 84;
+
+        // --- Two Column Row (Audio Device + Session Summary) ---
+        int halfWidth = (contentWidth - 16) / 2;
+
+        var rowPanel = new Panel
+        {
+            Location = new Point(0, curY),
+            Size = new Size(contentWidth, 160)
+        };
+
+        // Device Summary Card (Left)
+        var cardDevice = new Panel
+        {
+            Size = new Size(halfWidth, 160),
+            Location = new Point(0, 0),
+            BackColor = SurfacePrimary,
+            Padding = new Padding(20)
+        };
+
+        var lblDevHeader = new Label
+        {
+            Text = "AUDIO PLAYBACK DEVICE",
+            Font = new Font("Segoe UI", 8F, FontStyle.Bold),
+            ForeColor = TextMuted,
+            Location = new Point(20, 16),
+            AutoSize = true
+        };
+
+        _lblOverviewDeviceName = new Label
+        {
+            Text = _settings.PreferredDeviceName,
+            Font = new Font("Segoe UI", 11F, FontStyle.Bold),
+            ForeColor = TextPrimary,
+            Location = new Point(18, 40),
+            Size = new Size(halfWidth - 36, 44)
+        };
+
+        _lblOverviewDeviceBadge = new Label
+        {
+            Text = "● Ready & Monitored",
+            Font = new Font("Segoe UI", 8F),
+            ForeColor = ColorSuccess,
+            Location = new Point(20, 88),
+            AutoSize = true
+        };
+
+        var btnManageDev = new Button
+        {
+            Text = "Manage Devices →",
+            Location = new Point(20, 116),
+            Size = new Size(130, 28),
+            FlatStyle = FlatStyle.Flat,
+            ForeColor = AccentLavender,
+            BackColor = SurfaceSecondary,
+            Font = new Font("Segoe UI", 8.5F),
+            Cursor = Cursors.Hand
+        };
+        btnManageDev.FlatAppearance.BorderSize = 0;
+        btnManageDev.Click += (_, _) => NavigateTo("Audio Device");
+
+        cardDevice.Controls.Add(lblDevHeader);
+        cardDevice.Controls.Add(_lblOverviewDeviceName);
+        cardDevice.Controls.Add(_lblOverviewDeviceBadge);
+        cardDevice.Controls.Add(btnManageDev);
+        rowPanel.Controls.Add(cardDevice);
+
+        // Session Summary Card (Right)
+        var cardSession = new Panel
+        {
+            Size = new Size(halfWidth, 160),
+            Location = new Point(halfWidth + 16, 0),
+            BackColor = SurfacePrimary,
+            Padding = new Padding(20)
+        };
+
+        var lblSessHeader = new Label
+        {
+            Text = "ACTIVE SESSION TELEMETRY",
+            Font = new Font("Segoe UI", 8F, FontStyle.Bold),
+            ForeColor = TextMuted,
+            Location = new Point(20, 16),
+            AutoSize = true
+        };
+
+        _lblOverviewDuration = new Label
+        {
+            Text = "00m 00s",
+            Font = new Font("Segoe UI", 16F, FontStyle.Bold),
+            ForeColor = TextPrimary,
+            Location = new Point(18, 38),
+            AutoSize = true
+        };
+
+        var lblEngineSpecs = new Label
+        {
+            Text = "Format: 48,000 Hz • 16-bit stereo PCM\nEngine: Low-overhead NAudio callback",
+            Font = new Font("Segoe UI", 8.5F),
+            ForeColor = TextSecondary,
+            Location = new Point(20, 78),
+            Size = new Size(halfWidth - 36, 34)
+        };
+
+        var btnEngineDetails = new Button
+        {
+            Text = "Engine Details →",
+            Location = new Point(20, 116),
+            Size = new Size(120, 28),
+            FlatStyle = FlatStyle.Flat,
+            ForeColor = AccentLavender,
+            BackColor = SurfaceSecondary,
+            Font = new Font("Segoe UI", 8.5F),
+            Cursor = Cursors.Hand
+        };
+        btnEngineDetails.FlatAppearance.BorderSize = 0;
+        btnEngineDetails.Click += (_, _) => NavigateTo("Keep-Alive Engine");
+
+        cardSession.Controls.Add(lblSessHeader);
+        cardSession.Controls.Add(_lblOverviewDuration);
+        cardSession.Controls.Add(lblEngineSpecs);
+        cardSession.Controls.Add(btnEngineDetails);
+        rowPanel.Controls.Add(cardSession);
+
+        pnl.Controls.Add(rowPanel);
 
         _contentContainer.Controls.Add(pnl);
     }
 
-    private Panel CreateStatCard(int x, int width, int height, string icon, string title, string value, string trend, Label valueLabel, Color accentColor)
-    {
-        var card = new Panel
-        {
-            Location = new Point(x, 0),
-            Size = new Size(width, height),
-            BackColor = SurfacePrimary,
-            Padding = new Padding(16, 14, 16, 14)
-        };
-        card.Paint += (s, e) =>
-        {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using var pen = new Pen(BorderColor);
-            using var path = CreateRoundedRectanglePath(new Rectangle(0, 0, card.Width - 1, card.Height - 1), 10);
-            e.Graphics.DrawPath(pen, path);
-        };
-
-        // Top Row: Icon on left, Trend pill on right
-        var lblIcon = new Label
-        {
-            Text = icon,
-            Font = new Font("Segoe UI", 12F),
-            ForeColor = TextPrimary,
-            Location = new Point(14, 12),
-            Size = new Size(28, 26),
-            BackColor = Color.Transparent
-        };
-
-        var lblTrend = new Label
-        {
-            Text = trend,
-            Font = new Font("Segoe UI", 7.8F, FontStyle.Bold),
-            ForeColor = accentColor,
-            BackColor = Color.FromArgb(32, 34, 48),
-            TextAlign = ContentAlignment.MiddleCenter,
-            Size = new Size(68, 20),
-            Location = new Point(width - 82, 14),
-            Anchor = AnchorStyles.Top | AnchorStyles.Right
-        };
-        lblTrend.Paint += (s, e) =>
-        {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using var p = new Pen(BorderSubtle);
-            using var path = CreateRoundedRectanglePath(new Rectangle(0, 0, lblTrend.Width - 1, lblTrend.Height - 1), 8);
-            e.Graphics.DrawPath(p, path);
-        };
-
-        // Metric Value
-        valueLabel.Text = value;
-        valueLabel.Font = new Font("Segoe UI", 17F, FontStyle.Bold);
-        valueLabel.ForeColor = TextPrimary;
-        valueLabel.Location = new Point(12, 42);
-        valueLabel.Size = new Size(width - 24, 34);
-        valueLabel.AutoEllipsis = true;
-
-        // Metric Title
-        var lblTitle = new Label
-        {
-            Text = title,
-            Font = new Font("Segoe UI", 8.2F),
-            ForeColor = TextSecondary,
-            Location = new Point(14, 80),
-            Size = new Size(width - 28, 20),
-            AutoEllipsis = true
-        };
-
-        card.Controls.Add(lblIcon);
-        card.Controls.Add(lblTrend);
-        card.Controls.Add(valueLabel);
-        card.Controls.Add(lblTitle);
-
-        return card;
-    }
-
-    private Panel CreateEndpointCard(int x, int width, int height, string header, string title, string sub, string actionText, Color btnColor, Action onAction, Button? customBtn = null)
-    {
-        var card = new Panel
-        {
-            Location = new Point(x, 0),
-            Size = new Size(width, height),
-            BackColor = SurfacePrimary,
-            Padding = new Padding(16, 14, 16, 14)
-        };
-        card.Paint += (s, e) =>
-        {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using var pen = new Pen(BorderColor);
-            using var path = CreateRoundedRectanglePath(new Rectangle(0, 0, card.Width - 1, card.Height - 1), 10);
-            e.Graphics.DrawPath(pen, path);
-        };
-
-        var lblHead = new Label
-        {
-            Text = header,
-            Font = new Font("Segoe UI", 8.2F, FontStyle.Bold),
-            ForeColor = TextMuted,
-            Location = new Point(14, 12),
-            Size = new Size(width - 28, 18),
-            AutoEllipsis = true
-        };
-
-        var lblMain = new Label
-        {
-            Text = title,
-            Font = new Font("Segoe UI", 10.5F, FontStyle.Bold),
-            ForeColor = TextPrimary,
-            Location = new Point(14, 34),
-            Size = new Size(width - 28, 24),
-            AutoEllipsis = true
-        };
-
-        var lblSub = new Label
-        {
-            Text = sub,
-            Font = new Font("Segoe UI", 8.2F),
-            ForeColor = TextSecondary,
-            Location = new Point(14, 60),
-            Size = new Size(width - 28, 34),
-            AutoEllipsis = true
-        };
-
-        var btn = customBtn ?? new Button();
-        btn.Text = actionText;
-        btn.Location = new Point(14, 102);
-        btn.Size = new Size(width - 28, 32);
-        btn.FlatStyle = FlatStyle.Flat;
-        btn.BackColor = btnColor == AccentCrimson ? AccentCrimson : SurfaceSecondary;
-        btn.ForeColor = btnColor == AccentCrimson ? Color.White : btnColor;
-        btn.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-        btn.Cursor = Cursors.Hand;
-        btn.FlatAppearance.BorderSize = 0;
-        btn.Click += (_, _) => onAction();
-
-        card.Controls.Add(lblHead);
-        card.Controls.Add(lblMain);
-        card.Controls.Add(lblSub);
-        card.Controls.Add(btn);
-
-        return card;
-    }
-
     // ==========================================
-    // 2. SMART CONTROLS / KEEP-ALIVE ENGINE PAGE
+    // 2. AUDIO DEVICE PAGE
     // ==========================================
-    private void RenderEnginePage()
+    private void RenderAudioDevicePage()
     {
         var (contentWidth, leftOffset) = GetResponsiveLayout();
-        float dpiScale = DeviceDpi / 96f;
 
         var pnl = new Panel
         {
@@ -990,56 +700,279 @@ public sealed class MainForm : Form
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             AutoScroll = false,
-            Location = new Point(leftOffset, (int)(20 * dpiScale))
+            Location = new Point(leftOffset, 16)
         };
 
         int curY = 0;
 
         var lblTitle = new Label
         {
-            Text = "Smart Controls & Engine",
-            Font = new Font("Segoe UI", 22F, FontStyle.Bold),
+            Text = "Audio Playback Device",
+            Font = new Font("Segoe UI", 18F, FontStyle.Bold),
             ForeColor = TextPrimary,
             Location = new Point(0, curY),
             AutoSize = true
         };
         pnl.Controls.Add(lblTitle);
-        curY += (int)(38 * dpiScale);
+        curY += 34;
 
         var lblSub = new Label
         {
-            Text = "Configure stream generation parameters, latency, and auto-pause behavior",
-            Font = new Font("Segoe UI", 10F),
-            ForeColor = TextSecondary,
-            Location = new Point(2, curY),
+            Text = "Select your HOCO HC22 or target Windows audio endpoint for the silent keep-alive stream.",
+            Font = new Font("Segoe UI", 9.5F),
+            ForeColor = TextMuted,
+            Location = new Point(0, curY),
             AutoSize = true
         };
         pnl.Controls.Add(lblSub);
-        curY += (int)(32 * dpiScale);
+        curY += 28;
 
-        var cardSettings = new Panel
+        // Toolbar
+        var pnlBar = new Panel { Location = new Point(0, curY), Size = new Size(contentWidth, 40) };
+        var btnRefresh = new Button
+        {
+            Text = "Refresh Device List",
+            Size = new Size(150, 32),
+            Location = new Point(0, 4),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = SurfaceSecondary,
+            ForeColor = AccentLavender,
+            Cursor = Cursors.Hand
+        };
+        btnRefresh.FlatAppearance.BorderSize = 0;
+        btnRefresh.Click += (_, _) =>
+        {
+            LogService.Log(LogSeverity.Info, "AudioDevice", "Refreshed audio devices list.");
+            RenderCurrentPage();
+        };
+
+        var btnPair = new Button
+        {
+            Text = "Open Bluetooth Pairing",
+            Size = new Size(170, 32),
+            Location = new Point(160, 4),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = SurfaceSecondary,
+            ForeColor = ColorInfo,
+            Cursor = Cursors.Hand
+        };
+        btnPair.FlatAppearance.BorderSize = 0;
+        btnPair.Click += (_, _) => _audioService.LaunchAutoPairAssistant();
+
+        var btnSoundSettings = new Button
+        {
+            Text = "Windows Sound Settings",
+            Size = new Size(170, 32),
+            Location = new Point(340, 4),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = SurfaceSecondary,
+            ForeColor = TextSecondary,
+            Cursor = Cursors.Hand
+        };
+        btnSoundSettings.FlatAppearance.BorderSize = 0;
+        btnSoundSettings.Click += (_, _) => OpenWindowsSoundSettings();
+
+        pnlBar.Controls.Add(btnRefresh);
+        pnlBar.Controls.Add(btnPair);
+        pnlBar.Controls.Add(btnSoundSettings);
+        pnl.Controls.Add(pnlBar);
+        curY += 48;
+
+        // Device List Items
+        var devices = AudioDeviceService.GetPlaybackDevices();
+        if (devices.Count == 0)
+        {
+            var pnlEmpty = new Panel { Location = new Point(0, curY), Size = new Size(contentWidth, 140), BackColor = SurfacePrimary, Padding = new Padding(24) };
+            var lblEmpty = new Label
+            {
+                Text = "No Windows playback devices detected.\nTurn on HOCO HC22 Bluetooth and click 'Refresh Device List'.",
+                ForeColor = TextSecondary,
+                Font = new Font("Segoe UI", 10F),
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleCenter
+            };
+            pnlEmpty.Controls.Add(lblEmpty);
+            pnl.Controls.Add(pnlEmpty);
+        }
+        else
+        {
+            foreach (var dev in devices)
+            {
+                bool isSelected = dev.DeviceNumber == _audioService.TargetDeviceNumber;
+                var itemCard = new Panel
+                {
+                    Location = new Point(0, curY),
+                    Size = new Size(contentWidth, 68),
+                    BackColor = isSelected ? SurfaceSecondary : SurfacePrimary,
+                    Padding = new Padding(18, 12, 18, 12)
+                };
+
+                var lblDevName = new Label
+                {
+                    Text = dev.Name,
+                    Font = new Font("Segoe UI", 10F, FontStyle.Bold),
+                    ForeColor = TextPrimary,
+                    Location = new Point(18, 12),
+                    Size = new Size(Math.Max(300, contentWidth - 180), 22)
+                };
+
+                var lblDevMeta = new Label
+                {
+                    Text = dev.DeviceNumber == -1 ? "System Default Route • DirectSound/WaveOut" : $"WaveOut Device #{dev.DeviceNumber}",
+                    Font = new Font("Segoe UI", 8F),
+                    ForeColor = TextMuted,
+                    Location = new Point(18, 36),
+                    AutoSize = true
+                };
+
+                var btnSelect = new Button
+                {
+                    Text = isSelected ? "Active Target" : "Select Device",
+                    Size = new Size(120, 32),
+                    Location = new Point(contentWidth - 140, 18),
+                    Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                    FlatStyle = FlatStyle.Flat,
+                    BackColor = isSelected ? AccentLavender : SurfaceHover,
+                    ForeColor = isSelected ? BgMain : TextSecondary,
+                    Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
+                    Enabled = !isSelected,
+                    Cursor = isSelected ? Cursors.Default : Cursors.Hand
+                };
+                btnSelect.FlatAppearance.BorderSize = 0;
+                btnSelect.Click += (_, _) =>
+                {
+                    _audioService.TargetDeviceNumber = dev.DeviceNumber;
+                    _settings.PreferredDeviceNumber = dev.DeviceNumber;
+                    _settings.PreferredDeviceName = dev.Name;
+                    _settings.Save();
+                    RenderCurrentPage();
+                };
+
+                itemCard.Controls.Add(lblDevName);
+                itemCard.Controls.Add(lblDevMeta);
+                itemCard.Controls.Add(btnSelect);
+                pnl.Controls.Add(itemCard);
+                curY += 76;
+            }
+        }
+
+        _contentContainer.Controls.Add(pnl);
+    }
+
+    // ==========================================
+    // 3. KEEP-ALIVE ENGINE PAGE
+    // ==========================================
+    private void RenderEnginePage()
+    {
+        var (contentWidth, leftOffset) = GetResponsiveLayout();
+
+        var pnl = new Panel
+        {
+            Width = contentWidth,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            AutoScroll = false,
+            Location = new Point(leftOffset, 16)
+        };
+
+        int curY = 0;
+
+        var lblTitle = new Label
+        {
+            Text = "Keep-Alive Engine",
+            Font = new Font("Segoe UI", 18F, FontStyle.Bold),
+            ForeColor = TextPrimary,
+            Location = new Point(0, curY),
+            AutoSize = true
+        };
+        pnl.Controls.Add(lblTitle);
+        curY += 34;
+
+        var lblSub = new Label
+        {
+            Text = "Audio pipeline specifications, latency tuning, and stream telemetry.",
+            Font = new Font("Segoe UI", 9.5F),
+            ForeColor = TextMuted,
+            Location = new Point(0, curY),
+            AutoSize = true
+        };
+        pnl.Controls.Add(lblSub);
+        curY += 28;
+
+        // Telemetry Grid
+        var pnlGrid = new Panel { Location = new Point(0, curY), Size = new Size(contentWidth, 95) };
+        int boxWidth = (contentWidth - 36) / 4;
+        AddMetricBox(pnlGrid, 0, boxWidth, "SAMPLE RATE", $"{_settings.SampleRate} Hz");
+        AddMetricBox(pnlGrid, boxWidth + 12, boxWidth, "CHANNELS", $"{_settings.Channels} (Stereo)");
+        AddMetricBox(pnlGrid, (boxWidth + 12) * 2, boxWidth, "BUFFER LATENCY", $"{_settings.LatencyMilliseconds} ms");
+        AddMetricBox(pnlGrid, (boxWidth + 12) * 3, boxWidth, "AMPLITUDE", "0.000 (-∞ dB)");
+        pnl.Controls.Add(pnlGrid);
+        curY += 110;
+
+        // Advanced Configuration Card
+        var pnlConfig = new Panel
         {
             Location = new Point(0, curY),
-            Size = new Size(contentWidth, (int)(320 * dpiScale)),
+            Size = new Size(contentWidth, 230),
             BackColor = SurfacePrimary,
             Padding = new Padding(24)
         };
-        cardSettings.Paint += (s, e) =>
+
+        var lblCfgTitle = new Label
         {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using var pen = new Pen(BorderColor);
-            using var path = CreateRoundedRectanglePath(new Rectangle(0, 0, cardSettings.Width - 1, cardSettings.Height - 1), 12);
-            e.Graphics.DrawPath(pen, path);
+            Text = "Pipeline Tuning & Auto-Reconnection",
+            Font = new Font("Segoe UI", 11F, FontStyle.Bold),
+            ForeColor = TextPrimary,
+            Location = new Point(20, 16),
+            AutoSize = true
+        };
+
+        var lblSr = new Label { Text = "Audio Sample Rate:", Location = new Point(20, 52), AutoSize = true, ForeColor = TextSecondary };
+        var cboSr = new ComboBox { Location = new Point(20, 74), Size = new Size(220, 26), DropDownStyle = ComboBoxStyle.DropDownList };
+        cboSr.Items.AddRange(new object[] { "48000 Hz (Standard DVD/BT)", "44100 Hz (CD Audio)" });
+        cboSr.SelectedIndex = _settings.SampleRate == 44100 ? 1 : 0;
+        cboSr.SelectedIndexChanged += (_, _) =>
+        {
+            _settings.SampleRate = cboSr.SelectedIndex == 1 ? 44100 : 48000;
+            _audioService.SampleRate = _settings.SampleRate;
+            _settings.Save();
+        };
+
+        var lblLat = new Label { Text = "Buffer Latency:", Location = new Point(260, 52), AutoSize = true, ForeColor = TextSecondary };
+        var cboLat = new ComboBox { Location = new Point(260, 74), Size = new Size(220, 26), DropDownStyle = ComboBoxStyle.DropDownList };
+        cboLat.Items.AddRange(new object[] { "100 ms (Low Latency)", "150 ms (Balanced - Recommended)", "250 ms (High Stability)" });
+        cboLat.SelectedIndex = _settings.LatencyMilliseconds switch { 100 => 0, 250 => 2, _ => 1 };
+        cboLat.SelectedIndexChanged += (_, _) =>
+        {
+            _settings.LatencyMilliseconds = cboLat.SelectedIndex switch { 0 => 100, 2 => 250, _ => 150 };
+            _audioService.LatencyMs = _settings.LatencyMilliseconds;
+            _settings.Save();
+        };
+
+        var chkReconnect = new CheckBox
+        {
+            Text = "Auto-reconnect automatically when speaker disconnects or reconnects",
+            Location = new Point(20, 120),
+            AutoSize = true,
+            Checked = _settings.AutoReconnectOnDeviceAvailable,
+            ForeColor = ColorSuccess,
+            Font = new Font("Segoe UI", 9F, FontStyle.Bold)
+        };
+        chkReconnect.CheckedChanged += (_, _) =>
+        {
+            _settings.AutoReconnectOnDeviceAvailable = chkReconnect.Checked;
+            _audioService.AutoReconnect = chkReconnect.Checked;
+            _settings.Save();
         };
 
         var chkAutoPause = new CheckBox
         {
-            Text = "Auto-pause Keep-Alive stream when music or other audio plays",
+            Text = "Smart Auto-Pause: Turn off silent stream when other audio plays, auto-resume when paused",
+            Location = new Point(20, 150),
+            AutoSize = true,
             Checked = _settings.AutoPauseOnOtherAudio,
-            ForeColor = TextPrimary,
-            Font = new Font("Segoe UI", 9.5F),
-            Location = new Point(24, 24),
-            AutoSize = true
+            ForeColor = AccentLavender,
+            Font = new Font("Segoe UI", 9F, FontStyle.Bold)
         };
         chkAutoPause.CheckedChanged += (_, _) =>
         {
@@ -1048,306 +981,72 @@ public sealed class MainForm : Form
             _settings.Save();
         };
 
-        var chkCallProtect = new CheckBox
+        var btnTestChime = new Button
         {
-            Text = "WhatsApp Video Call Protection (Release audio during active microphone sessions)",
-            Checked = _settings.CallProtectionMode,
-            ForeColor = TextPrimary,
-            Font = new Font("Segoe UI", 9.5F),
-            Location = new Point(24, 64),
-            AutoSize = true
-        };
-        chkCallProtect.CheckedChanged += (_, _) =>
-        {
-            _settings.CallProtectionMode = chkCallProtect.Checked;
-            _audioService.CallProtectionMode = chkCallProtect.Checked;
-            _settings.Save();
-        };
-
-        var chkPreferBt = new CheckBox
-        {
-            Text = "Prioritize Bluetooth soundboxes/speakers over generic PC motherboard audio",
-            Checked = _settings.PreferBluetoothSoundbox,
-            ForeColor = TextPrimary,
-            Font = new Font("Segoe UI", 9.5F),
-            Location = new Point(24, 104),
-            AutoSize = true
-        };
-        chkPreferBt.CheckedChanged += (_, _) =>
-        {
-            _settings.PreferBluetoothSoundbox = chkPreferBt.Checked;
-            _audioService.PreferBluetoothSoundbox = chkPreferBt.Checked;
-            _settings.Save();
-        };
-
-        var lblLatency = new Label
-        {
-            Text = "Audio Buffer Latency: 200 ms (Low CPU overhead)",
-            ForeColor = TextSecondary,
-            Font = new Font("Segoe UI", 9F),
-            Location = new Point(24, 154),
-            AutoSize = true
-        };
-
-        var lblSampleRate = new Label
-        {
-            Text = "Sampling Rate: 48,000 Hz Stereo PCM (Standard Windows A2DP Audio)",
-            ForeColor = TextSecondary,
-            Font = new Font("Segoe UI", 9F),
-            Location = new Point(24, 184),
-            AutoSize = true
-        };
-
-        var btnToggleStream = new Button
-        {
-            Text = _audioService.State == AudioEngineState.Running ? "Stop Keep-Alive Stream" : "Start Keep-Alive Stream",
-            Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
-            ForeColor = Color.White,
-            BackColor = AccentCrimson,
+            Text = "Play 0.5s Hardware Verification Chime",
+            Size = new Size(270, 34),
+            Location = new Point(20, 194),
             FlatStyle = FlatStyle.Flat,
-            Size = new Size(200, 38),
-            Location = new Point(24, 230),
+            BackColor = SurfaceSecondary,
+            ForeColor = AccentLavender,
             Cursor = Cursors.Hand
         };
-        btnToggleStream.FlatAppearance.BorderSize = 0;
-        btnToggleStream.Click += (_, _) =>
-        {
-            _audioService.Toggle();
-            btnToggleStream.Text = _audioService.State == AudioEngineState.Running ? "Stop Keep-Alive Stream" : "Start Keep-Alive Stream";
-        };
+        btnTestChime.FlatAppearance.BorderSize = 0;
+        btnTestChime.Click += (_, _) => PlayVerificationSound();
 
-        cardSettings.Controls.Add(chkAutoPause);
-        cardSettings.Controls.Add(chkCallProtect);
-        cardSettings.Controls.Add(chkPreferBt);
-        cardSettings.Controls.Add(lblLatency);
-        cardSettings.Controls.Add(lblSampleRate);
-        cardSettings.Controls.Add(btnToggleStream);
-
-        pnl.Controls.Add(cardSettings);
-        _contentContainer.Controls.Add(pnl);
-    }
-
-    // ==========================================
-    // 3. AUDIO DEVICES PAGE
-    // ==========================================
-    private void RenderAudioDevicePage()
-    {
-        var (contentWidth, leftOffset) = GetResponsiveLayout();
-        float dpiScale = DeviceDpi / 96f;
-
-        var pnl = new Panel
-        {
-            Width = contentWidth,
-            AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            AutoScroll = false,
-            Location = new Point(leftOffset, (int)(20 * dpiScale))
-        };
-
-        int curY = 0;
-
-        var lblTitle = new Label
-        {
-            Text = "Audio Devices",
-            Font = new Font("Segoe UI", 22F, FontStyle.Bold),
-            ForeColor = TextPrimary,
-            Location = new Point(0, curY),
-            AutoSize = true
-        };
-        pnl.Controls.Add(lblTitle);
-        curY += (int)(38 * dpiScale);
-
-        var lblSub = new Label
-        {
-            Text = "Select your connected speaker or let Keep Alive auto-target Bluetooth devices",
-            Font = new Font("Segoe UI", 10F),
-            ForeColor = TextSecondary,
-            Location = new Point(2, curY),
-            AutoSize = true
-        };
-        pnl.Controls.Add(lblSub);
-        curY += (int)(32 * dpiScale);
-
-        var devices = AudioDeviceService.GetPlaybackDevices();
-
-        foreach (var dev in devices)
-        {
-            bool isSelected = dev.DeviceNumber == _settings.PreferredDeviceNumber;
-
-            var devCard = new Panel
-            {
-                Location = new Point(0, curY),
-                Size = new Size(contentWidth, (int)(74 * dpiScale)),
-                BackColor = isSelected ? SurfaceSecondary : SurfacePrimary,
-                Padding = new Padding(20, 14, 20, 14)
-            };
-            devCard.Paint += (s, e) =>
-            {
-                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                using var pen = new Pen(isSelected ? AccentCrimson : BorderColor, isSelected ? 1.5f : 1f);
-                using var path = CreateRoundedRectanglePath(new Rectangle(0, 0, devCard.Width - 1, devCard.Height - 1), 10);
-                e.Graphics.DrawPath(pen, path);
-            };
-
-            var lblDevTitle = new Label
-            {
-                Text = (dev.IsBluetooth ? "ᛒ  " : "🔊  ") + dev.Name,
-                Font = new Font("Segoe UI", 10F, isSelected ? FontStyle.Bold : FontStyle.Regular),
-                ForeColor = isSelected ? AccentCrimsonGlow : TextPrimary,
-                Location = new Point(18, 14),
-                Size = new Size(contentWidth - 220, 24),
-                AutoEllipsis = true
-            };
-
-            var lblDevSub = new Label
-            {
-                Text = dev.IsBluetooth ? "Bluetooth Wireless Soundbox • A2DP Endpoint" : (dev.IsDefault ? "Windows Default Playback Endpoint" : "Playback Audio Device"),
-                Font = new Font("Segoe UI", 8.2F),
-                ForeColor = TextSecondary,
-                Location = new Point(18, 38),
-                AutoSize = true
-            };
-
-            var btnSelect = new Button
-            {
-                Text = isSelected ? "Active Endpoint" : "Select Device",
-                Size = new Size(130, 32),
-                Location = new Point(contentWidth - 154, 18),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = isSelected ? AccentCrimson : SurfaceHover,
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btnSelect.FlatAppearance.BorderSize = 0;
-            btnSelect.Click += (_, _) =>
-            {
-                _settings.PreferredDeviceNumber = dev.DeviceNumber;
-                _settings.PreferredDeviceName = dev.Name;
-                _settings.Save();
-                _audioService.TargetDeviceNumber = dev.DeviceNumber;
-                _audioService.PreferredDeviceName = dev.Name;
-                RenderCurrentPage();
-            };
-
-            devCard.Controls.Add(lblDevTitle);
-            devCard.Controls.Add(lblDevSub);
-            devCard.Controls.Add(btnSelect);
-
-            pnl.Controls.Add(devCard);
-            curY += (int)(86 * dpiScale);
-        }
+        pnlConfig.Size = new Size(contentWidth, 250);
+        pnlConfig.Controls.Add(lblCfgTitle);
+        pnlConfig.Controls.Add(lblSr);
+        pnlConfig.Controls.Add(cboSr);
+        pnlConfig.Controls.Add(lblLat);
+        pnlConfig.Controls.Add(cboLat);
+        pnlConfig.Controls.Add(chkReconnect);
+        pnlConfig.Controls.Add(chkAutoPause);
+        pnlConfig.Controls.Add(btnTestChime);
+        pnl.Controls.Add(pnlConfig);
 
         _contentContainer.Controls.Add(pnl);
     }
 
-    // ==========================================
-    // 4. CALL PROTECTION PAGE
-    // ==========================================
-    private void RenderCallProtectionPage()
+    private void AddMetricBox(Panel parent, int x, int width, string label, string value)
     {
-        var (contentWidth, leftOffset) = GetResponsiveLayout();
-        float dpiScale = DeviceDpi / 96f;
-
-        var pnl = new Panel
+        var box = new Panel
         {
-            Width = contentWidth,
-            AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            AutoScroll = false,
-            Location = new Point(leftOffset, (int)(20 * dpiScale))
-        };
-
-        int curY = 0;
-
-        var lblTitle = new Label
-        {
-            Text = "Call & Microphone Protection",
-            Font = new Font("Segoe UI", 22F, FontStyle.Bold),
-            ForeColor = TextPrimary,
-            Location = new Point(0, curY),
-            AutoSize = true
-        };
-        pnl.Controls.Add(lblTitle);
-        curY += (int)(38 * dpiScale);
-
-        var lblSub = new Label
-        {
-            Text = "Prevents 'Microphone unavailable' conflicts during WhatsApp, Teams, or Zoom video calls",
-            Font = new Font("Segoe UI", 10F),
-            ForeColor = TextSecondary,
-            Location = new Point(2, curY),
-            AutoSize = true
-        };
-        pnl.Controls.Add(lblSub);
-        curY += (int)(32 * dpiScale);
-
-        var card = new Panel
-        {
-            Location = new Point(0, curY),
-            Size = new Size(contentWidth, (int)(280 * dpiScale)),
+            Location = new Point(x, 0),
+            Size = new Size(width, 90),
             BackColor = SurfacePrimary,
-            Padding = new Padding(24)
-        };
-        card.Paint += (s, e) =>
-        {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using var pen = new Pen(BorderColor);
-            using var path = CreateRoundedRectanglePath(new Rectangle(0, 0, card.Width - 1, card.Height - 1), 12);
-            e.Graphics.DrawPath(pen, path);
+            Padding = new Padding(16)
         };
 
-        var lblExplTitle = new Label
+        var lblTag = new Label
         {
-            Text = "How Bluetooth Profile Handoff Works",
-            Font = new Font("Segoe UI", 11F, FontStyle.Bold),
-            ForeColor = AccentCrimsonGlow,
-            Location = new Point(24, 20),
+            Text = label,
+            Font = new Font("Segoe UI", 7.5F, FontStyle.Bold),
+            ForeColor = TextMuted,
+            Location = new Point(14, 14),
             AutoSize = true
         };
 
-        var lblExplBody = new Label
+        var lblVal = new Label
         {
-            Text = "Classic Bluetooth hardware cannot simultaneously transmit stereo A2DP audio and two-way microphone communication. When an application streams audio through Bluetooth, Windows locks the device, causing WhatsApp to report that the microphone is unavailable.\n\nKeep Alive actively listens for communications microphone activity. The moment a call starts, Keep Alive completely disposes the playback endpoint and pauses. When your call finishes, it automatically resumes silent streaming after a 2.5-second cooldown.",
-            Font = new Font("Segoe UI", 9.2F),
-            ForeColor = TextSecondary,
-            Location = new Point(24, 52),
-            Size = new Size(contentWidth - 64, 110)
+            Text = value,
+            Font = new Font("Segoe UI", 12F, FontStyle.Bold),
+            ForeColor = TextPrimary,
+            Location = new Point(12, 38),
+            AutoSize = true
         };
 
-        var btnTest = new Button
-        {
-            Text = "Simulate Microphone Detection Test",
-            Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-            ForeColor = Color.White,
-            BackColor = AccentCrimson,
-            FlatStyle = FlatStyle.Flat,
-            Size = new Size(240, 36),
-            Location = new Point(24, 180),
-            Cursor = Cursors.Hand
-        };
-        btnTest.FlatAppearance.BorderSize = 0;
-        btnTest.Click += (_, _) =>
-        {
-            MessageBox.Show("Microphone watchdog is active and functioning. Windows Communications session monitoring is enabled.", "Call Protection Test", MessageBoxButtons.OK, MessageBoxIcon.Information);
-        };
-
-        card.Controls.Add(lblExplTitle);
-        card.Controls.Add(lblExplBody);
-        card.Controls.Add(btnTest);
-
-        pnl.Controls.Add(card);
-        _contentContainer.Controls.Add(pnl);
+        box.Controls.Add(lblTag);
+        box.Controls.Add(lblVal);
+        parent.Controls.Add(box);
     }
 
     // ==========================================
-    // 5. SETTINGS PAGE
+    // 4. SETTINGS PAGE
     // ==========================================
     private void RenderSettingsPage()
     {
         var (contentWidth, leftOffset) = GetResponsiveLayout();
-        float dpiScale = DeviceDpi / 96f;
 
         var pnl = new Panel
         {
@@ -1355,7 +1054,7 @@ public sealed class MainForm : Form
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             AutoScroll = false,
-            Location = new Point(leftOffset, (int)(20 * dpiScale))
+            Location = new Point(leftOffset, 16)
         };
 
         int curY = 0;
@@ -1363,48 +1062,43 @@ public sealed class MainForm : Form
         var lblTitle = new Label
         {
             Text = "Settings",
-            Font = new Font("Segoe UI", 22F, FontStyle.Bold),
+            Font = new Font("Segoe UI", 18F, FontStyle.Bold),
             ForeColor = TextPrimary,
             Location = new Point(0, curY),
             AutoSize = true
         };
         pnl.Controls.Add(lblTitle);
-        curY += (int)(38 * dpiScale);
+        curY += 34;
 
         var lblSub = new Label
         {
-            Text = "Application lifecycle, startup behavior, and notifications",
-            Font = new Font("Segoe UI", 10F),
-            ForeColor = TextSecondary,
-            Location = new Point(2, curY),
+            Text = "Configure startup, background tray behavior, and auto-pairing preferences.",
+            Font = new Font("Segoe UI", 9.5F),
+            ForeColor = TextMuted,
+            Location = new Point(0, curY),
             AutoSize = true
         };
         pnl.Controls.Add(lblSub);
-        curY += (int)(32 * dpiScale);
+        curY += 28;
 
-        var card = new Panel
+        // General Group Card
+        var pnlGeneral = new Panel
         {
             Location = new Point(0, curY),
-            Size = new Size(contentWidth, (int)(260 * dpiScale)),
+            Size = new Size(contentWidth, 195),
             BackColor = SurfacePrimary,
             Padding = new Padding(24)
         };
-        card.Paint += (s, e) =>
-        {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using var pen = new Pen(BorderColor);
-            using var path = CreateRoundedRectanglePath(new Rectangle(0, 0, card.Width - 1, card.Height - 1), 12);
-            e.Graphics.DrawPath(pen, path);
-        };
+
+        var lblGenHeader = new Label { Text = "General & Windows Startup", Font = new Font("Segoe UI", 11F, FontStyle.Bold), ForeColor = TextPrimary, Location = new Point(20, 14), AutoSize = true };
 
         var chkStartup = new CheckBox
         {
-            Text = "Start Bluetooth KeepAlive automatically when signing in to Windows",
+            Text = "Start HOCO KeepAlive when I sign in to Windows (registers HKCU Run key)",
+            Location = new Point(20, 48),
+            AutoSize = true,
             Checked = _settings.StartOnWindowsStartup,
-            ForeColor = TextPrimary,
-            Font = new Font("Segoe UI", 9.5F),
-            Location = new Point(24, 24),
-            AutoSize = true
+            ForeColor = TextSecondary
         };
         chkStartup.CheckedChanged += (_, _) =>
         {
@@ -1412,67 +1106,114 @@ public sealed class MainForm : Form
             _settings.Save();
         };
 
-        var chkMinimize = new CheckBox
+        var chkAutoStream = new CheckBox
         {
-            Text = "Start minimized to notification area (system tray)",
-            Checked = _settings.StartMinimizedToTray,
-            ForeColor = TextPrimary,
-            Font = new Font("Segoe UI", 9.5F),
-            Location = new Point(24, 64),
-            AutoSize = true
-        };
-        chkMinimize.CheckedChanged += (_, _) =>
-        {
-            _settings.StartMinimizedToTray = chkMinimize.Checked;
-            _settings.Save();
-        };
-
-        var chkAutoStart = new CheckBox
-        {
-            Text = "Automatically start silent keep-alive stream on application launch",
+            Text = "Start silent keep-alive stream automatically on app launch",
+            Location = new Point(20, 80),
+            AutoSize = true,
             Checked = _settings.AutoStartStreamOnLaunch,
-            ForeColor = TextPrimary,
-            Font = new Font("Segoe UI", 9.5F),
-            Location = new Point(24, 104),
-            AutoSize = true
+            ForeColor = TextSecondary
         };
-        chkAutoStart.CheckedChanged += (_, _) =>
+        chkAutoStream.CheckedChanged += (_, _) =>
         {
-            _settings.AutoStartStreamOnLaunch = chkAutoStart.Checked;
+            _settings.AutoStartStreamOnLaunch = chkAutoStream.Checked;
             _settings.Save();
         };
 
-        var chkNotifications = new CheckBox
+        var chkAutoReconnect = new CheckBox
         {
-            Text = "Show notification toast when keep-alive stream starts or stops",
+            Text = "Automatically reconnect stream if speaker drops connection or turns off",
+            Location = new Point(20, 112),
+            AutoSize = true,
+            Checked = _settings.AutoReconnectOnDeviceAvailable,
+            ForeColor = ColorSuccess,
+            Font = new Font("Segoe UI", 9F, FontStyle.Bold)
+        };
+        chkAutoReconnect.CheckedChanged += (_, _) =>
+        {
+            _settings.AutoReconnectOnDeviceAvailable = chkAutoReconnect.Checked;
+            _audioService.AutoReconnect = chkAutoReconnect.Checked;
+            _settings.Save();
+        };
+
+        var chkAutoPause = new CheckBox
+        {
+            Text = "Smart Auto-Pause: Turn off silent stream when other audio plays, auto-resume when paused",
+            Location = new Point(20, 144),
+            AutoSize = true,
+            Checked = _settings.AutoPauseOnOtherAudio,
+            ForeColor = AccentLavender,
+            Font = new Font("Segoe UI", 9F, FontStyle.Bold)
+        };
+        chkAutoPause.CheckedChanged += (_, _) =>
+        {
+            _settings.AutoPauseOnOtherAudio = chkAutoPause.Checked;
+            _audioService.AutoPauseOnOtherAudio = chkAutoPause.Checked;
+            _settings.Save();
+        };
+
+        var chkCloseToTray = new CheckBox
+        {
+            Text = "Minimize to notification area (tray) when closing window",
+            Location = new Point(20, 176),
+            AutoSize = true,
+            Checked = _settings.MinimizeToTrayOnClose,
+            ForeColor = TextSecondary
+        };
+        chkCloseToTray.CheckedChanged += (_, _) =>
+        {
+            _settings.MinimizeToTrayOnClose = chkCloseToTray.Checked;
+            _settings.Save();
+        };
+
+        pnlGeneral.Size = new Size(contentWidth, 235);
+        pnlGeneral.Controls.Add(lblGenHeader);
+        pnlGeneral.Controls.Add(chkStartup);
+        pnlGeneral.Controls.Add(chkAutoStream);
+        pnlGeneral.Controls.Add(chkAutoReconnect);
+        pnlGeneral.Controls.Add(chkAutoPause);
+        pnlGeneral.Controls.Add(chkCloseToTray);
+        pnl.Controls.Add(pnlGeneral);
+        curY += 245;
+
+        // Notifications Group Card
+        var pnlNotif = new Panel
+        {
+            Location = new Point(0, curY),
+            Size = new Size(contentWidth, 110),
+            BackColor = SurfacePrimary,
+            Padding = new Padding(24)
+        };
+
+        var lblNotifHeader = new Label { Text = "Notification Area Alerts", Font = new Font("Segoe UI", 11F, FontStyle.Bold), ForeColor = TextPrimary, Location = new Point(20, 14), AutoSize = true };
+
+        var chkNotifyEvents = new CheckBox
+        {
+            Text = "Show balloon notifications on stream start, stop, or device reconnect",
+            Location = new Point(20, 50),
+            AutoSize = true,
             Checked = _settings.ShowNotifications,
-            ForeColor = TextPrimary,
-            Font = new Font("Segoe UI", 9.5F),
-            Location = new Point(24, 144),
-            AutoSize = true
+            ForeColor = TextSecondary
         };
-        chkNotifications.CheckedChanged += (_, _) =>
+        chkNotifyEvents.CheckedChanged += (_, _) =>
         {
-            _settings.ShowNotifications = chkNotifications.Checked;
+            _settings.ShowNotifications = chkNotifyEvents.Checked;
             _settings.Save();
         };
 
-        card.Controls.Add(chkStartup);
-        card.Controls.Add(chkMinimize);
-        card.Controls.Add(chkAutoStart);
-        card.Controls.Add(chkNotifications);
+        pnlNotif.Controls.Add(lblNotifHeader);
+        pnlNotif.Controls.Add(chkNotifyEvents);
+        pnl.Controls.Add(pnlNotif);
 
-        pnl.Controls.Add(card);
         _contentContainer.Controls.Add(pnl);
     }
 
     // ==========================================
-    // 6. ABOUT & UPDATES PAGE
+    // 5. ABOUT & UPDATES PAGE
     // ==========================================
     private void RenderAboutPage()
     {
         var (contentWidth, leftOffset) = GetResponsiveLayout();
-        float dpiScale = DeviceDpi / 96f;
 
         var pnl = new Panel
         {
@@ -1480,246 +1221,246 @@ public sealed class MainForm : Form
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             AutoScroll = false,
-            Location = new Point(leftOffset, (int)(20 * dpiScale))
+            Location = new Point(leftOffset, 16)
         };
 
         int curY = 0;
 
-        var lblTitle = new Label
-        {
-            Text = "About Bluetooth KeepAlive",
-            Font = new Font("Segoe UI", 22F, FontStyle.Bold),
-            ForeColor = TextPrimary,
-            Location = new Point(0, curY),
-            AutoSize = true
-        };
+        var lblTitle = new Label { Text = "About & Updates", Font = new Font("Segoe UI", 18F, FontStyle.Bold), ForeColor = TextPrimary, Location = new Point(0, curY), AutoSize = true };
         pnl.Controls.Add(lblTitle);
-        curY += (int)(38 * dpiScale);
+        curY += 34;
 
-        var lblSub = new Label
-        {
-            Text = "Professional Bluetooth audio keep-alive utility · Version 1.0.4",
-            Font = new Font("Segoe UI", 10F),
-            ForeColor = TextSecondary,
-            Location = new Point(2, curY),
-            AutoSize = true
-        };
+        var lblSub = new Label { Text = "HOCO KeepAlive build specifications, licensing, and update checks.", Font = new Font("Segoe UI", 9.5F), ForeColor = TextMuted, Location = new Point(0, curY), AutoSize = true };
         pnl.Controls.Add(lblSub);
-        curY += (int)(32 * dpiScale);
+        curY += 28;
 
         var card = new Panel
         {
             Location = new Point(0, curY),
-            Size = new Size(contentWidth, (int)(260 * dpiScale)),
+            Size = new Size(contentWidth, 230),
             BackColor = SurfacePrimary,
             Padding = new Padding(24)
         };
-        card.Paint += (s, e) =>
-        {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using var pen = new Pen(BorderColor);
-            using var path = CreateRoundedRectanglePath(new Rectangle(0, 0, card.Width - 1, card.Height - 1), 12);
-            e.Graphics.DrawPath(pen, path);
-        };
 
-        var lblApp = new Label
-        {
-            Text = "Bluetooth KeepAlive — Version 1.0.4",
-            Font = new Font("Segoe UI", 12F, FontStyle.Bold),
-            ForeColor = TextPrimary,
-            Location = new Point(24, 20),
-            AutoSize = true
-        };
+        var lblAppName = new Label { Text = "HOCO KeepAlive", Font = new Font("Segoe UI", 14F, FontStyle.Bold), ForeColor = TextPrimary, Location = new Point(20, 16), AutoSize = true };
+        var lblVer = new Label { Text = "Version 1.0.2 (Release x64) • Self-Contained Single-File", Font = new Font("Segoe UI", 9F), ForeColor = AccentLavender, Location = new Point(22, 44), AutoSize = true };
 
-        var lblDesc = new Label
+        var lblSpecs = new Label
         {
-            Text = "Designed specifically for Bluetooth speakers and wireless audio devices to prevent unwanted sleep standby and connection drops. Generates an imperceptible, lightweight 48 kHz silent stream using NAudio with zero CPU and memory footprint.",
-            Font = new Font("Segoe UI", 9.2F),
+            Text = "Runtime: Microsoft .NET 8 (Windows Forms)\n" +
+                   "Audio Engine: NAudio 2.2.1 WaveOutEvent / Auto-Reconnect Watchdog\n" +
+                   "Branding: Dual Cute Earbuds (Pale Lavender & White)\n" +
+                   "License: MIT License • Free & Open Source\n" +
+                   "Publisher: Raiyan",
+            Font = new Font("Segoe UI", 8.5F),
             ForeColor = TextSecondary,
-            Location = new Point(24, 52),
-            Size = new Size(contentWidth - 64, 60)
+            Location = new Point(22, 72),
+            Size = new Size(Math.Max(300, contentWidth - 44), 80)
         };
 
-        var lblDev = new Label
+        var btnReleases = new Button
         {
-            Text = "Developer: Tausif Rahaman Raiyan\nLicense: MIT Open Source\nAudio Engine: NAudio 2.2.1 Core WaveOut / WASAPI",
-            Font = new Font("Segoe UI", 9F),
+            Text = "View GitHub Releases",
+            Location = new Point(22, 168),
+            Size = new Size(160, 32),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = SurfaceSecondary,
             ForeColor = AccentLavender,
-            Location = new Point(24, 122),
-            Size = new Size(contentWidth - 64, 54)
-        };
-
-        var btnGithub = new Button
-        {
-            Text = "Open GitHub Repo →",
-            Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-            ForeColor = Color.White,
-            BackColor = AccentCrimson,
-            FlatStyle = FlatStyle.Flat,
-            Size = new Size(180, 36),
-            Location = new Point(24, 190),
             Cursor = Cursors.Hand
         };
-        btnGithub.FlatAppearance.BorderSize = 0;
-        btnGithub.Click += (_, _) => OpenUrl("https://github.com/tausif-rahaman-raiyan/Bluetooth-KeepAlive");
+        btnReleases.FlatAppearance.BorderSize = 0;
+        btnReleases.Click += (_, _) => OpenUrl("https://github.com/tausif-rahaman-raiyan/HocoKeepAlive/releases");
 
-        var btnCheckUpdates = new Button
-        {
-            Text = "⚡ Check for Updates",
-            Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-            ForeColor = Color.White,
-            BackColor = Color.FromArgb(34, 36, 48),
-            FlatStyle = FlatStyle.Flat,
-            Size = new Size(180, 36),
-            Location = new Point(214, 190),
-            Cursor = Cursors.Hand
-        };
-        btnCheckUpdates.FlatAppearance.BorderSize = 0;
-        btnCheckUpdates.Click += async (_, _) =>
-        {
-            btnCheckUpdates.Enabled = false;
-            btnCheckUpdates.Text = "Checking...";
-            var info = await UpdateService.CheckForUpdatesAsync();
-            btnCheckUpdates.Enabled = true;
-            btnCheckUpdates.Text = "⚡ Check for Updates";
-
-            if (info.IsUpdateAvailable)
-            {
-                var result = MessageBox.Show(
-                    $"New Update Available!\n\nRelease: {info.ReleaseName}\nLatest Version: v{info.LatestVersion}\n\nChangelog:\n{info.ReleaseNotes}\n\nWould you like to download the update setup installer?",
-                    "Keep Alive Update Available",
-                    MessageBoxButtons.YesNo,
-                    MessageBoxIcon.Information
-                );
-                if (result == DialogResult.Yes)
-                {
-                    UpdateService.LaunchUpdate(info.SetupDownloadUrl ?? info.HtmlUrl);
-                }
-            }
-            else
-            {
-                MessageBox.Show($"You are running the latest version (v{info.CurrentVersion}).\nGitHub Release: {info.ReleaseName}", "Keep Alive Up To Date", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
-        };
-
-        var btnPair = new Button
-        {
-            Text = "🔗 Re-Pair Speaker",
-            Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-            ForeColor = Color.White,
-            BackColor = Color.FromArgb(34, 36, 48),
-            FlatStyle = FlatStyle.Flat,
-            Size = new Size(160, 36),
-            Location = new Point(404, 190),
-            Cursor = Cursors.Hand
-        };
-        btnPair.FlatAppearance.BorderSize = 0;
-        btnPair.Click += (_, _) =>
-        {
-            bool ok = BluetoothManagerService.TriggerAutoRePairAndConnect(_settings.PreferredDeviceName);
-            MessageBox.Show(ok ? "Auto-pair and Bluetooth connection request sent to Windows." : "Failed to trigger auto-pair.", "Bluetooth Re-Pair", MessageBoxButtons.OK, MessageBoxIcon.Information);
-        };
-
-        card.Controls.Add(lblApp);
-        card.Controls.Add(lblDesc);
-        card.Controls.Add(lblDev);
-        card.Controls.Add(btnGithub);
-        card.Controls.Add(btnCheckUpdates);
-        card.Controls.Add(btnPair);
-
+        card.Controls.Add(lblAppName);
+        card.Controls.Add(lblVer);
+        card.Controls.Add(lblSpecs);
+        card.Controls.Add(btnReleases);
         pnl.Controls.Add(card);
+
         _contentContainer.Controls.Add(pnl);
     }
 
     // ==========================================
-    // AUDIO STATE UPDATES
+    // UI Helpers & Engine State Updates
     // ==========================================
     private void UpdateEngineDisplay()
     {
         var state = _audioService.State;
-        bool isRunning = state == AudioEngineState.Running;
-        bool isCall = state == AudioEngineState.PausedByCallOrMic;
-
-        if (_waveformVisualizer != null)
+        switch (state)
         {
-            _waveformVisualizer.IsActive = isRunning;
-            _waveformVisualizer.IsCallStandby = isCall;
-        }
-
-        if (_lblTopStatusPill != null)
-        {
-            if (isRunning)
-            {
-                _lblTopStatusPill.Text = "● Active Keep-Alive";
+            case AudioEngineState.Running:
+                _lblTopStatusPill.Text = "RUNNING SILENTLY";
+                _lblTopStatusPill.BackColor = Color.FromArgb(20, 83, 45);
                 _lblTopStatusPill.ForeColor = ColorSuccess;
-                _lblTopStatusPill.BackColor = Color.FromArgb(20, 40, 32);
-            }
-            else if (isCall)
-            {
-                _lblTopStatusPill.Text = "● Meeting Mode (Mic Free)";
-                _lblTopStatusPill.ForeColor = ColorMeeting;
-                _lblTopStatusPill.BackColor = Color.FromArgb(46, 20, 28);
-            }
-            else
-            {
-                _lblTopStatusPill.Text = "○ Audio Engine Idle";
-                _lblTopStatusPill.ForeColor = TextSecondary;
+
+                if (_btnOverviewToggle != null)
+                {
+                    _btnOverviewToggle.Text = "Stop Keep-Alive";
+                    _btnOverviewToggle.BackColor = ColorError;
+                    _btnOverviewToggle.ForeColor = Color.White;
+                }
+                if (_lblStateTitle != null) _lblStateTitle.Text = "Keep-Alive is running";
+                if (_lblStateDesc != null) _lblStateDesc.Text = "Digital silence is actively maintaining the Bluetooth audio link.";
+                break;
+
+            case AudioEngineState.PausedByOtherAudio:
+                _lblTopStatusPill.Text = "STANDBY (MEDIA PLAYING)";
+                _lblTopStatusPill.BackColor = Color.FromArgb(49, 46, 129);
+                _lblTopStatusPill.ForeColor = AccentLavender;
+
+                if (_btnOverviewToggle != null)
+                {
+                    _btnOverviewToggle.Text = "Stop Keep-Alive";
+                    _btnOverviewToggle.BackColor = Color.FromArgb(71, 85, 105);
+                    _btnOverviewToggle.ForeColor = TextPrimary;
+                }
+                if (_lblStateTitle != null) _lblStateTitle.Text = "Standing by (Audio active elsewhere)";
+                if (_lblStateDesc != null) _lblStateDesc.Text = "Background silent stream paused while other media plays. Stream will automatically resume when audio pauses.";
+                break;
+
+            case AudioEngineState.Recovering:
+                _lblTopStatusPill.Text = "AUTO-RECONNECTING...";
+                _lblTopStatusPill.BackColor = Color.FromArgb(113, 63, 18);
+                _lblTopStatusPill.ForeColor = ColorWarning;
+
+                if (_btnOverviewToggle != null)
+                {
+                    _btnOverviewToggle.Text = "Auto-Reconnecting...";
+                    _btnOverviewToggle.BackColor = ColorWarning;
+                    _btnOverviewToggle.ForeColor = BgMain;
+                }
+                if (_lblStateTitle != null) _lblStateTitle.Text = "Reconnecting to Speaker...";
+                if (_lblStateDesc != null) _lblStateDesc.Text = "Waiting for HOCO HC22 audio link to reconnect. Stream will resume automatically.";
+                break;
+
+            case AudioEngineState.DeviceUnavailable:
+                _lblTopStatusPill.Text = "DEVICE UNAVAILABLE";
+                _lblTopStatusPill.BackColor = Color.FromArgb(113, 63, 18);
+                _lblTopStatusPill.ForeColor = ColorWarning;
+
+                if (_btnOverviewToggle != null)
+                {
+                    _btnOverviewToggle.Text = "Retry / Pair Device";
+                    _btnOverviewToggle.BackColor = ColorWarning;
+                    _btnOverviewToggle.ForeColor = BgMain;
+                }
+                if (_lblStateTitle != null) _lblStateTitle.Text = "Device unavailable";
+                if (_lblStateDesc != null) _lblStateDesc.Text = "Target audio device is disconnected. Auto-reconnect watchdog is monitoring.";
+                break;
+
+            case AudioEngineState.Starting:
+                _lblTopStatusPill.Text = "STARTING...";
+                _lblTopStatusPill.BackColor = Color.FromArgb(30, 58, 138);
+                _lblTopStatusPill.ForeColor = ColorInfo;
+
+                if (_btnOverviewToggle != null)
+                {
+                    _btnOverviewToggle.Text = "Starting...";
+                    _btnOverviewToggle.BackColor = ColorInfo;
+                    _btnOverviewToggle.ForeColor = BgMain;
+                }
+                if (_lblStateTitle != null) _lblStateTitle.Text = "Starting audio engine...";
+                if (_lblStateDesc != null) _lblStateDesc.Text = "Initializing the selected playback device.";
+                break;
+
+            case AudioEngineState.Error:
+                _lblTopStatusPill.Text = "ERROR";
+                _lblTopStatusPill.BackColor = Color.FromArgb(136, 19, 55);
+                _lblTopStatusPill.ForeColor = ColorError;
+
+                if (_btnOverviewToggle != null)
+                {
+                    _btnOverviewToggle.Text = "Retry Keep-Alive";
+                    _btnOverviewToggle.BackColor = ColorError;
+                    _btnOverviewToggle.ForeColor = Color.White;
+                }
+                if (_lblStateTitle != null) _lblStateTitle.Text = "Unable to start Keep-Alive";
+                if (_lblStateDesc != null) _lblStateDesc.Text = _audioService.LastError ?? "Audio initialization failed.";
+                break;
+
+            default:
+                _lblTopStatusPill.Text = "STOPPED";
                 _lblTopStatusPill.BackColor = SurfaceSecondary;
-            }
-            _lblTopStatusPill.Invalidate();
+                _lblTopStatusPill.ForeColor = TextMuted;
+
+                if (_btnOverviewToggle != null)
+                {
+                    _btnOverviewToggle.Text = "Start Keep-Alive";
+                    _btnOverviewToggle.BackColor = AccentLavender;
+                    _btnOverviewToggle.ForeColor = BgMain;
+                }
+                if (_lblStateTitle != null) _lblStateTitle.Text = "Ready to keep audio active";
+                if (_lblStateDesc != null) _lblStateDesc.Text = "Start a lightweight silent stream to help prevent your Bluetooth speaker from disconnecting during pauses.";
+                break;
         }
 
-        if (_btnTopQuickToggle != null)
+        if (_lblOverviewDeviceName != null)
         {
-            _btnTopQuickToggle.Text = isRunning ? "Stop Keep-Alive" : "Start Keep-Alive";
-            _btnTopQuickToggle.BackColor = isRunning ? SurfaceHover : AccentCrimson;
-            _btnTopQuickToggle.ForeColor = isRunning ? AccentCrimsonGlow : Color.White;
+            _lblOverviewDeviceName.Text = _settings.PreferredDeviceName;
         }
 
-        if (_btnOverviewToggle != null)
+        if (_lblTopDeviceLabel != null)
         {
-            _btnOverviewToggle.Text = isRunning ? "Stop Keep-Alive" : "Start Keep-Alive";
-            _btnOverviewToggle.BackColor = isRunning ? SurfaceHover : AccentCrimson;
-            _btnOverviewToggle.ForeColor = isRunning ? AccentCrimsonGlow : Color.White;
-        }
-
-        if (_lblStatBattery != null)
-        {
-            var telemetry = BluetoothManagerService.GetSpeakerTelemetry(_settings.PreferredDeviceName);
-            int bat = telemetry.BatteryPercentage ?? 80;
-            _lblStatBattery.Text = $"{bat}%";
+            _lblTopDeviceLabel.Text = "Playback Output: " + _settings.PreferredDeviceName;
         }
     }
 
     private static string FormatTime(TimeSpan span)
     {
         return span.TotalHours >= 1
-            ? $"{(int)span.TotalHours:00}h {span.Minutes:00}m"
-            : $"{span.Minutes:00}m {span.Seconds:00}s";
+            ? $"{(int)span.TotalHours:D2}h {span.Minutes:D2}m {span.Seconds:D2}s"
+            : $"{span.Minutes:D2}m {span.Seconds:D2}s";
+    }
+
+    private void PlayVerificationSound()
+    {
+        try
+        {
+            System.Media.SystemSounds.Asterisk.Play();
+            LogService.Log(LogSeverity.Info, "Audio", "Played hardware verification chime.");
+        }
+        catch (Exception ex)
+        {
+            LogService.Log(LogSeverity.Warning, "Audio", "Could not play verification sound: " + ex.Message);
+        }
+    }
+
+    private static void OpenWindowsSoundSettings()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo { FileName = "ms-settings:sound", UseShellExecute = true });
+        }
+        catch
+        {
+            try { Process.Start(new ProcessStartInfo { FileName = "mmsys.cpl", UseShellExecute = true }); } catch { }
+        }
     }
 
     private static void OpenUrl(string url)
     {
         try
         {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = url,
-                UseShellExecute = true
-            });
+            Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
         }
         catch { }
     }
 
-    private static GraphicsPath CreateRoundedRectanglePath(Rectangle rect, int radius)
+    protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        var path = new GraphicsPath();
-        int d = radius * 2;
-        path.AddArc(rect.X, rect.Y, d, d, 180, 90);
-        path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
-        path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
-        path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
-        path.CloseFigure();
-        return path;
+        if (_settings.MinimizeToTrayOnClose && e.CloseReason == CloseReason.UserClosing)
+        {
+            e.Cancel = true;
+            Hide();
+            LogService.Log(LogSeverity.Info, "UI", "Main window minimized to notification area.");
+        }
+        else
+        {
+            _resizeDebounceTimer.Stop();
+            _resizeDebounceTimer.Dispose();
+            _statsTimer.Stop();
+            _statsTimer.Dispose();
+            base.OnFormClosing(e);
+        }
     }
 }

@@ -1,4 +1,5 @@
 using System.Reflection;
+using Microsoft.Win32;
 using HocoKeepAlive.Audio;
 using HocoKeepAlive.Configuration;
 using HocoKeepAlive.Diagnostics;
@@ -15,11 +16,6 @@ public sealed class KeepAliveContext : ApplicationContext
     private readonly Control _uiDispatcher;
     private MainForm? _mainForm;
     private bool _isExiting;
-    private DateTime _lastRunningToastUtc = DateTime.MinValue;
-    private DateTime _lastUnavailableToastUtc = DateTime.MinValue;
-    private DateTime _lastErrorToastUtc = DateTime.MinValue;
-    private DateTime _lastStopToastUtc = DateTime.MinValue;
-    private AudioEngineState _previousEngineState = AudioEngineState.Stopped;
 
     public KeepAliveContext(bool startMinimized)
     {
@@ -33,9 +29,6 @@ public sealed class KeepAliveContext : ApplicationContext
             PreferredDeviceName = _settings.PreferredDeviceName,
             AutoReconnect = _settings.AutoReconnectOnDeviceAvailable,
             AutoPauseOnOtherAudio = _settings.AutoPauseOnOtherAudio,
-            AlwaysKeepStreamActive = _settings.AlwaysKeepStreamActive,
-            CallProtectionMode = _settings.CallProtectionMode,
-            PreferBluetoothSoundbox = _settings.PreferBluetoothSoundbox,
             ResumeDelayMilliseconds = _settings.ResumeDelayMilliseconds,
             SampleRate = _settings.SampleRate,
             Channels = _settings.Channels,
@@ -49,7 +42,7 @@ public sealed class KeepAliveContext : ApplicationContext
         // 2. Start Keep-Alive / Stop Keep-Alive
         // 3. Exit
         var menu = new ContextMenuStrip();
-        menu.Items.Add(new ToolStripMenuItem("Open Dashboard", null, (_, _) => ShowPage("Dashboard")));
+        menu.Items.Add(new ToolStripMenuItem("Open Dashboard", null, (_, _) => ShowPage("Overview")));
 
         _toggleItem = new ToolStripMenuItem("Start Keep-Alive", null, (_, _) => _audioService.Toggle())
         {
@@ -63,26 +56,22 @@ public sealed class KeepAliveContext : ApplicationContext
         _tray = new NotifyIcon
         {
             Icon = _appIcon,
-            Text = "Keep Alive — Stopped",
+            Text = "HOCO KeepAlive — Stopped",
             ContextMenuStrip = menu,
             Visible = true
         };
 
-        // Single left-click or double-click on the hidden system-tray icon opens Dashboard immediately
-        _tray.MouseClick += (_, e) =>
-        {
-            if (e.Button == MouseButtons.Left)
-            {
-                ShowPage("Dashboard");
-            }
-        };
-        _tray.DoubleClick += (_, _) => ShowPage("Dashboard");
+        // Double click toggles keep-alive stream
+        _tray.DoubleClick += (_, _) => _audioService.Toggle();
 
         _audioService.StateChanged += OnAudioStateChanged;
 
+        // Recreate WaveOut after sleep/hibernate because Windows may invalidate the old handle.
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
+
         if (_settings.ShowNotifications)
         {
-            _tray.ShowBalloonTip(2000, "Keep Alive", "Ready in notification area. Right-click or double-click to start.", ToolTipIcon.Info);
+            _tray.ShowBalloonTip(2000, "HOCO KeepAlive", "Ready in notification area. Right-click or double-click to start.", ToolTipIcon.Info);
         }
 
         if (_settings.AutoStartStreamOnLaunch)
@@ -92,10 +81,10 @@ public sealed class KeepAliveContext : ApplicationContext
 
         if (!startMinimized && !_settings.StartMinimizedToTray)
         {
-            ShowPage("Dashboard");
+            ShowPage("Overview");
         }
 
-        LogService.Log(LogSeverity.Info, "Lifecycle", "Keep Alive context initialized.");
+        LogService.Log(LogSeverity.Info, "Lifecycle", "HOCO KeepAlive context initialized.");
     }
 
     private static Icon LoadAppIcon()
@@ -128,6 +117,14 @@ public sealed class KeepAliveContext : ApplicationContext
         _mainForm.Activate();
     }
 
+    private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
+    {
+        if (_isExiting || e.Mode != PowerModes.Resume) return;
+
+        LogService.Log(LogSeverity.Info, "Lifecycle", "Windows resumed from sleep/hibernate.");
+        _audioService.RecoverAfterSystemResume();
+    }
+
     private void OnAudioStateChanged(AudioEngineState state, string? message)
     {
         if (_isExiting || _uiDispatcher.IsDisposed || !_uiDispatcher.IsHandleCreated) return;
@@ -143,84 +140,54 @@ public sealed class KeepAliveContext : ApplicationContext
         }
 
         if (_isExiting) return;
-
-        bool stateChanged = (_previousEngineState != state);
-        var now = DateTime.UtcNow;
-
         switch (state)
         {
             case AudioEngineState.Running:
                 _toggleItem.Text = "Stop Keep-Alive";
-                _tray.Text = "Keep Alive — Running";
-                // Only notify when transitioning from Stopped, not when resuming from normal media playback or standby,
-                // and rate limit to at most once every 60 seconds to prevent balloon spam.
+                _tray.Text = "HOCO KeepAlive — Running";
                 if (_settings.ShowNotifications && _settings.NotifyOnStartStop)
                 {
-                    if (_previousEngineState == AudioEngineState.Stopped && (now - _lastRunningToastUtc).TotalSeconds > 60)
-                    {
-                        _lastRunningToastUtc = now;
-                        _tray.ShowBalloonTip(1500, "Keep Alive", "Silent stream active. Bluetooth audio connection is maintained.", ToolTipIcon.Info);
-                    }
+                    _tray.ShowBalloonTip(1500, "HOCO KeepAlive", "Silent stream active. Bluetooth audio connection is maintained.", ToolTipIcon.Info);
                 }
                 break;
 
             case AudioEngineState.PausedByOtherAudio:
                 _toggleItem.Text = "Stop Keep-Alive";
-                _tray.Text = "Keep Alive — Running (Media active)";
-                // Never show disruptive toast when media starts or pauses
-                break;
-
-            case AudioEngineState.PausedByCallOrMic:
-                _toggleItem.Text = "Stop Keep-Alive";
-                _tray.Text = "Keep Alive — Standby (Call/Mic active)";
+                _tray.Text = "HOCO KeepAlive — Standby (Media active)";
                 break;
 
             case AudioEngineState.Recovering:
                 _toggleItem.Text = "Stop Keep-Alive";
-                _tray.Text = "Keep Alive — Auto-reconnecting";
+                _tray.Text = "HOCO KeepAlive — Auto-reconnecting";
                 break;
 
             case AudioEngineState.DeviceUnavailable:
                 _toggleItem.Text = "Start Keep-Alive";
-                _tray.Text = "Keep Alive — Device Disconnected";
-                if (_settings.ShowNotifications && _settings.NotifyOnError && stateChanged)
+                _tray.Text = "HOCO KeepAlive — Unavailable";
+                if (_settings.ShowNotifications && _settings.NotifyOnError)
                 {
-                    if ((now - _lastUnavailableToastUtc).TotalSeconds > 60)
-                    {
-                        _lastUnavailableToastUtc = now;
-                        _tray.ShowBalloonTip(2000, "Keep Alive", "Bluetooth speaker disconnected. Auto-reconnect is monitoring...", ToolTipIcon.Warning);
-                    }
+                    _tray.ShowBalloonTip(2000, "HOCO KeepAlive", "Selected device is unavailable. Please check your Bluetooth connection.", ToolTipIcon.Warning);
                 }
                 break;
 
             case AudioEngineState.Error:
                 _toggleItem.Text = "Start Keep-Alive";
-                _tray.Text = "Keep Alive — Error";
-                if (_settings.ShowNotifications && _settings.NotifyOnError && stateChanged)
+                _tray.Text = "HOCO KeepAlive — Error";
+                if (_settings.ShowNotifications && _settings.NotifyOnError)
                 {
-                    if ((now - _lastErrorToastUtc).TotalSeconds > 60)
-                    {
-                        _lastErrorToastUtc = now;
-                        _tray.ShowBalloonTip(2500, "Keep Alive", $"Audio error: {message ?? "Unknown error"}", ToolTipIcon.Error);
-                    }
+                    _tray.ShowBalloonTip(2500, "HOCO KeepAlive", $"Audio error: {message ?? "Unknown error"}", ToolTipIcon.Error);
                 }
                 break;
 
             default:
                 _toggleItem.Text = "Start Keep-Alive";
-                _tray.Text = "Keep Alive — Stopped";
-                if (_settings.ShowNotifications && _settings.NotifyOnStartStop && state == AudioEngineState.Stopped && stateChanged)
+                _tray.Text = "HOCO KeepAlive — Stopped";
+                if (_settings.ShowNotifications && _settings.NotifyOnStartStop && state == AudioEngineState.Stopped)
                 {
-                    if ((now - _lastStopToastUtc).TotalSeconds > 30)
-                    {
-                        _lastStopToastUtc = now;
-                        _tray.ShowBalloonTip(1200, "Keep Alive", "Silent stream stopped.", ToolTipIcon.Info);
-                    }
+                    _tray.ShowBalloonTip(1200, "HOCO KeepAlive", "Silent stream stopped.", ToolTipIcon.Info);
                 }
                 break;
         }
-
-        _previousEngineState = state;
     }
 
     private void ExitApp()
@@ -229,6 +196,8 @@ public sealed class KeepAliveContext : ApplicationContext
         _isExiting = true;
 
         LogService.Log(LogSeverity.Info, "Lifecycle", "Application exiting cleanly.");
+
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
 
         _audioService.Stop();
         _audioService.Dispose();
@@ -247,6 +216,7 @@ public sealed class KeepAliveContext : ApplicationContext
     {
         if (disposing)
         {
+            SystemEvents.PowerModeChanged -= OnPowerModeChanged;
             _audioService.StateChanged -= OnAudioStateChanged;
             _audioService.Dispose();
             _uiDispatcher.Dispose();
