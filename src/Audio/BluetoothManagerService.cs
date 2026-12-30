@@ -19,7 +19,7 @@ public sealed record BluetoothDeviceTelemetry(
 public static class BluetoothManagerService
 {
     private static readonly object _lock = new();
-    private static BluetoothDeviceTelemetry _lastTelemetry = new("Bluetooth Wireless Speaker", true, 85, false, "Connected · A2DP High-Def");
+    private static BluetoothDeviceTelemetry _lastTelemetry = new("Bluetooth Wireless Speaker", false, null, false, "Not connected");
     private static DateTime _lastBatteryCheckUtc = DateTime.MinValue;
 
     /// <summary>
@@ -38,6 +38,7 @@ public static class BluetoothManagerService
             _lastBatteryCheckUtc = DateTime.UtcNow;
 
             string targetName = string.IsNullOrWhiteSpace(preferredDeviceName) ? "Bluetooth" : preferredDeviceName;
+            string safeTargetName = targetName.Replace("'", "''", StringComparison.Ordinal);
 
             try
             {
@@ -46,7 +47,7 @@ public static class BluetoothManagerService
                 var psi = new ProcessStartInfo
                 {
                     FileName = "powershell.exe",
-                    Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"try {{ $dev = Get-PnpDevice -Class Bluetooth -Status OK -ErrorAction SilentlyContinue | Where-Object {{ $_.FriendlyName -like '*{targetName}*' }} | Select-Object -First 1; if ($dev) {{ $p = Get-PnpDeviceProperty -InstanceId $dev.InstanceId -KeyName '{{104EA319-6EE2-4701-BD47-8DDBF425BBE5}} 2' -ErrorAction SilentlyContinue; if ($p -and $p.Data) {{ Write-Output \\\"BATTERY:$($p.Data)\\\"; }} else {{ Write-Output \\\"CONNECTED:$($dev.FriendlyName)\\\"; }} }} else {{ Write-Output 'NONE'; }} }} catch {{ }}\"",
+                    Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"try {{ $dev = Get-PnpDevice -Class Bluetooth -Status OK -ErrorAction SilentlyContinue | Where-Object {{ $_.FriendlyName -like '*{safeTargetName}*' }} | Select-Object -First 1; if ($dev) {{ $p = Get-PnpDeviceProperty -InstanceId $dev.InstanceId -KeyName '{{104EA319-6EE2-4701-BD47-8DDBF425BBE5}} 2' -ErrorAction SilentlyContinue; if ($p -and $p.Data) {{ Write-Output \\\"BATTERY:$($p.Data)\\\"; }} else {{ Write-Output \\\"CONNECTED:$($dev.FriendlyName)\\\"; }} }} else {{ Write-Output 'NONE'; }} }} catch {{ }}\"",
                     CreateNoWindow = true,
                     UseShellExecute = false,
                     RedirectStandardOutput = true,
@@ -79,7 +80,7 @@ public static class BluetoothManagerService
                             _lastTelemetry = new BluetoothDeviceTelemetry(
                                 DeviceName: targetName,
                                 IsConnected: true,
-                                BatteryPercentage: _lastTelemetry.BatteryPercentage ?? 80,
+                                BatteryPercentage: _lastTelemetry.BatteryPercentage,
                                 IsCharging: false,
                                 StatusDescription: "Connected · A2DP High-Def"
                             );
@@ -102,32 +103,30 @@ public static class BluetoothManagerService
     }
 
     /// <summary>
-    /// Attempts to re-pair or re-connect the previously connected Bluetooth speaker if dropped.
+    /// Opens Windows Bluetooth settings for explicit user-approved recovery.
+    /// Windows owns trusted-device reconnection and any new pairing confirmation.
+    /// This app never silently removes pairings or accepts arbitrary nearby devices.
     /// </summary>
     public static bool TriggerAutoRePairAndConnect(string? deviceName)
     {
         try
         {
-            LogService.Log(LogSeverity.Info, "BluetoothManager", $"Initiating auto-pair / reconnect for: {deviceName ?? "All Bluetooth Audio"}");
+            LogService.Log(LogSeverity.Info, "BluetoothManager",
+                $"Opening Windows Bluetooth recovery for: {deviceName ?? "selected device"}");
 
-            string filter = string.IsNullOrWhiteSpace(deviceName) ? "Bluetooth" : deviceName;
-
-            var psi = new ProcessStartInfo
+            Process.Start(new ProcessStartInfo
             {
-                FileName = "powershell.exe",
-                Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"Get-PnpDevice -Class Bluetooth | Where-Object {{ $_.FriendlyName -like '*{filter}*' }} | ForEach-Object {{ Enable-PnpDevice -InstanceId $_.InstanceId -Confirm:$false -ErrorAction SilentlyContinue }}\"",
-                CreateNoWindow = true,
-                UseShellExecute = false
-            };
-
-            using var proc = Process.Start(psi);
-            proc?.WaitForExit(4000);
+                FileName = "ms-settings:bluetooth",
+                UseShellExecute = true
+            });
             return true;
         }
         catch (Exception ex)
         {
-            LogService.Log(LogSeverity.Warning, "BluetoothManager", "Failed to re-pair Bluetooth device: " + ex.Message);
+            LogService.Log(LogSeverity.Warning, "BluetoothManager",
+                "Could not open Windows Bluetooth settings: " + ex.Message);
             return false;
         }
     }
+
 }
