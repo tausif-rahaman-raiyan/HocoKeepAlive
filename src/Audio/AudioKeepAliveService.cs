@@ -302,7 +302,8 @@ public sealed class AudioKeepAliveService : IDisposable
 
             // Detect capture use BEFORE opening the playback endpoint. Initializing WaveOut
             // first can reserve the Bluetooth A2DP endpoint just as a call requests Hands-Free audio.
-            if (_callProtectionMode && IsCaptureOrCallActive())
+            bool captureActiveAtStart = _callProtectionMode && IsCaptureOrCallActive();
+            if (NativeAudioPolicy.ShouldYieldToCapture(_callProtectionMode, captureActiveAtStart))
             {
                 _startedAt = DateTime.UtcNow;
                 _lastError = null;
@@ -428,7 +429,8 @@ public sealed class AudioKeepAliveService : IDisposable
             // allows Windows to switch the Bluetooth profile into Hands-Free / Bidirectional mode without error.
             if (_callProtectionMode)
             {
-                bool isCallActive = IsCaptureOrCallActive();
+                bool captureActive = _callProtectionMode && IsCaptureOrCallActive();
+                bool isCallActive = NativeAudioPolicy.ShouldYieldToCapture(_callProtectionMode, captureActive);
                 if (isCallActive)
                 {
                     _lastCallOrMicDetectedUtc = DateTime.UtcNow;
