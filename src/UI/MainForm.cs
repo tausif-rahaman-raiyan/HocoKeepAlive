@@ -1597,7 +1597,7 @@ public sealed partial class MainForm : Form
             Cursor = Cursors.Hand
         };
         updateButton.FlatAppearance.BorderSize = 0;
-        updateButton.Click += async (_, _) =>
+        updateButton.Click += async (sender, args) =>
         {
             updateButton.Enabled = false;
             updateButton.Text = "Checking...";
@@ -1607,7 +1607,7 @@ public sealed partial class MainForm : Form
                 if (info.IsUpdateAvailable)
                 {
                     var result = MessageBox.Show(
-                        $"New update available: v{info.LatestVersion}\\n\\n{info.ReleaseNotes}\\n\\nDownload the installer?",
+                        string.Format("New update available: v{0}\r\n\r\n{1}\r\n\r\nDownload the installer?", info.LatestVersion, info.ReleaseNotes),
                         "Update available", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
                     if (result == DialogResult.Yes)
                         UpdateService.LaunchUpdate(info.SetupDownloadUrl ?? info.HtmlUrl);
