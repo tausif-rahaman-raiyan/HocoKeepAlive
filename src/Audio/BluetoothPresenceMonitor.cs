@@ -11,7 +11,7 @@ public sealed class BluetoothPresenceMonitor : IDisposable
 {
     private readonly object _sync = new();
     private readonly string _preferredDeviceName;
-    private Timer? _timer;
+    private System.Threading.Timer? _timer;
     private bool? _lastAvailable;
     private bool _disposed;
 
@@ -30,7 +30,7 @@ public sealed class BluetoothPresenceMonitor : IDisposable
             if (_timer != null) return;
 
             // One quick initial check, then a low-frequency check. No process spawning.
-            _timer = new Timer(CheckDevice, null, TimeSpan.Zero, TimeSpan.FromSeconds(8));
+            _timer = new System.Threading.Timer(CheckDevice, null, TimeSpan.Zero, TimeSpan.FromSeconds(8));
         }
     }
 
