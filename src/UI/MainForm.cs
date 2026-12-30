@@ -114,14 +114,6 @@ public sealed partial class MainForm : Form
             AutoSize = true
         };
 
-        var lblBrandSub = new Label
-        {
-            Text = $"Bluetooth Audio Utility · v{Application.ProductVersion}",
-            ForeColor = TextMuted,
-            Font = new Font("Segoe UI", 8F),
-            Location = new Point((int)(63 * dpiScale), 41),
-            AutoSize = true
-        };
 
         var brandAccentGlow = new Panel
         {
@@ -133,7 +125,6 @@ public sealed partial class MainForm : Form
         pnlBrand.Controls.Add(brandAccentGlow);
         pnlBrand.Controls.Add(brandIcon);
         pnlBrand.Controls.Add(lblBrandName);
-        pnlBrand.Controls.Add(lblBrandSub);
 
         // Sidebar Navigation Container
         var pnlNav = new Panel
@@ -151,68 +142,6 @@ public sealed partial class MainForm : Form
         AddNavButton(pnlNav, "Activity", "Activity", 4, dpiScale);
         AddNavButton(pnlNav, "Settings", "Settings", 5, dpiScale);
         AddNavButton(pnlNav, "About & Updates", "About & Updates", 6, dpiScale);
-
-        // Sidebar Footer User / Developer Card (Tausif Rahaman Raiyan)
-        var pnlSidebarFooter = new Panel
-        {
-            Dock = DockStyle.Bottom,
-            Height = (int)(92 * dpiScale),
-            BackColor = BgSidebar,
-            Padding = new Padding(14, 8, 14, 12)
-        };
-
-        var cardProfile = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = Color.FromArgb(20, 22, 32),
-            Padding = new Padding(12, 10, 12, 10),
-            Cursor = Cursors.Hand
-        };
-        cardProfile.Paint += (s, e) =>
-        {
-            using var pen = new Pen(BorderColor);
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using var path = CreateRoundedRectanglePath(new Rectangle(0, 0, cardProfile.Width - 1, cardProfile.Height - 1), 8);
-            e.Graphics.DrawPath(pen, path);
-        };
-        cardProfile.Click += (_, _) => OpenUrl("https://github.com/tausif-rahaman-raiyan");
-
-        var picDevAvatar = new PictureBox
-        {
-            Image = appIcon.ToBitmap(),
-            SizeMode = PictureBoxSizeMode.Zoom,
-            Size = new Size(26, 26),
-            Location = new Point(10, 14),
-            BackColor = Color.Transparent
-        };
-        picDevAvatar.Click += (_, _) => OpenUrl("https://github.com/tausif-rahaman-raiyan");
-
-        var lblDevName = new Label
-        {
-            Text = "Tausif Rahaman Raiyan",
-            ForeColor = TextPrimary,
-            Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
-            Location = new Point(42, 11),
-            AutoSize = true,
-            BackColor = Color.Transparent
-        };
-        lblDevName.Click += (_, _) => OpenUrl("https://github.com/tausif-rahaman-raiyan");
-
-        var lblProjectLink = new Label
-        {
-            Text = "● Made by Raiyan",
-            ForeColor = ColorSuccess,
-            Font = new Font("Segoe UI", 7.8F),
-            Location = new Point(42, 30),
-            AutoSize = true,
-            BackColor = Color.Transparent
-        };
-        lblProjectLink.Click += (_, _) => OpenUrl("https://github.com/tausif-rahaman-raiyan");
-
-        cardProfile.Controls.Add(picDevAvatar);
-        cardProfile.Controls.Add(lblDevName);
-        cardProfile.Controls.Add(lblProjectLink);
-        pnlSidebarFooter.Controls.Add(cardProfile);
 
         // Order docking in sidebar
         _sidebarPanel.Controls.Clear();
@@ -244,7 +173,7 @@ public sealed partial class MainForm : Form
 
         var lblHeaderBrand = new Label
         {
-            Text = $"HOCO KeepAlive  /  Bluetooth Audio Utility · v{Application.ProductVersion}",
+            Text = "Keep Alive",
             Font = new Font("Segoe UI", 9.2F, FontStyle.Regular),
             ForeColor = TextSecondary,
             Location = new Point((int)(28 * dpiScale), 20),
@@ -288,47 +217,6 @@ public sealed partial class MainForm : Form
         pnlTopHeader.Controls.Add(_btnTopQuickToggle);
 
         _lblTopStatusPill = new Label(); // Keep instance for state listener safety without docking
-
-        // Bottom Watermark Bar with Link
-        var pnlWatermark = new Panel
-        {
-            Dock = DockStyle.Bottom,
-            Height = 32,
-            BackColor = Color.FromArgb(10, 11, 16),
-            Padding = new Padding((int)(28 * dpiScale), 0, (int)(28 * dpiScale), 0)
-        };
-        pnlWatermark.Paint += (s, e) =>
-        {
-            using var pen = new Pen(BorderSubtle);
-            e.Graphics.DrawLine(pen, 0, 0, pnlWatermark.Width, 0);
-        };
-
-        var lblWatermarkText = new Label
-        {
-            Text = $"HOCO KeepAlive v{Application.ProductVersion} • Developed by Tausif Rahaman Raiyan",
-            ForeColor = TextMuted,
-            Font = new Font("Segoe UI", 8F),
-            Dock = DockStyle.Left,
-            TextAlign = ContentAlignment.MiddleLeft,
-            AutoSize = true
-        };
-
-        var lnkWatermarkGithub = new LinkLabel
-        {
-            Text = "github.com/tausif-rahaman-raiyan/HocoKeepAlive",
-            LinkColor = AccentLavender,
-            ActiveLinkColor = Color.White,
-            VisitedLinkColor = AccentLavender,
-            Font = new Font("Segoe UI", 8F),
-            Dock = DockStyle.Right,
-            TextAlign = ContentAlignment.MiddleRight,
-            AutoSize = true,
-            Cursor = Cursors.Hand
-        };
-        lnkWatermarkGithub.LinkClicked += (_, _) => OpenUrl("https://github.com/tausif-rahaman-raiyan/HocoKeepAlive");
-
-        pnlWatermark.Controls.Add(lblWatermarkText);
-        pnlWatermark.Controls.Add(lnkWatermarkGithub);
 
         // Outer Content Container (Scrollbar only at extreme right if needed)
         _contentContainer = new Panel
@@ -381,7 +269,6 @@ public sealed partial class MainForm : Form
 
         pnlMainArea.Controls.Clear();
         pnlMainArea.Controls.Add(_contentContainer);
-        pnlMainArea.Controls.Add(pnlWatermark);
         pnlMainArea.Controls.Add(pnlTopHeader);
 
         Controls.Add(pnlMainArea);
