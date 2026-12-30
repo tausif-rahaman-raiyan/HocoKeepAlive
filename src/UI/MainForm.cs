@@ -9,24 +9,24 @@ namespace HocoKeepAlive.UI;
 
 public sealed class MainForm : Form
 {
-    // Modern Dark & Crimson Design System Tokens (matching reference audio suite UI)
-    public static readonly Color BgMain = Color.FromArgb(12, 13, 18);              // #0C0D12 deep obsidian
-    public static readonly Color BgSidebar = Color.FromArgb(16, 17, 24);           // #101118 dark matte slate
-    public static readonly Color SurfacePrimary = Color.FromArgb(22, 24, 34);       // #161822 card surface
-    public static readonly Color SurfaceSecondary = Color.FromArgb(28, 30, 44);     // #1C1E2C elevated panel
-    public static readonly Color SurfaceHover = Color.FromArgb(36, 39, 56);         // #242738 card hover
-    public static readonly Color AccentCrimson = Color.FromArgb(230, 57, 86);       // #E63956 vivid crimson rose
-    public static readonly Color AccentCrimsonGlow = Color.FromArgb(255, 75, 114);  // #FF4B72 glowing rose accent
-    public static readonly Color AccentCrimsonPill = Color.FromArgb(46, 20, 28);    // #2E141C active pill bg
-    public static readonly Color AccentLavender = Color.FromArgb(201, 213, 255);    // #C9D5FF soft lavender
-    public static readonly Color BorderColor = Color.FromArgb(38, 41, 58);          // #26293A card border
-    public static readonly Color BorderSubtle = Color.FromArgb(28, 30, 42);         // #1C1E2A inner border
-    public static readonly Color TextPrimary = Color.FromArgb(248, 249, 252);       // #F8F9FC bright white
-    public static readonly Color TextSecondary = Color.FromArgb(154, 161, 180);     // #9AA1B4 slate gray
-    public static readonly Color TextMuted = Color.FromArgb(100, 108, 128);         // #646C80 muted gray
-    public static readonly Color ColorSuccess = Color.FromArgb(16, 185, 129);       // #10B981 emerald
-    public static readonly Color ColorWarning = Color.FromArgb(245, 158, 11);       // #F59E0B amber
-    public static readonly Color ColorMeeting = Color.FromArgb(239, 68, 68);        // #EF4444 meeting rose
+    // v1.0.1 design system: deep navy surfaces, soft lavender accents and calm status colors.
+    public static readonly Color BgMain = Color.FromArgb(14, 18, 32);               // #0E1220
+    public static readonly Color BgSidebar = Color.FromArgb(17, 23, 39);            // #111727
+    public static readonly Color SurfacePrimary = Color.FromArgb(23, 31, 50);       // #171F32
+    public static readonly Color SurfaceSecondary = Color.FromArgb(29, 40, 64);     // #1D2840
+    public static readonly Color SurfaceHover = Color.FromArgb(37, 49, 75);         // #25314B
+    public static readonly Color AccentLavender = Color.FromArgb(201, 213, 255);    // #C9D5FF
+    public static readonly Color AccentCrimson = AccentLavender;                    // Legacy token retained for existing controls
+    public static readonly Color AccentCrimsonGlow = AccentLavender;
+    public static readonly Color AccentCrimsonPill = Color.FromArgb(29, 40, 64);
+    public static readonly Color BorderColor = Color.FromArgb(43, 54, 80);          // #2B3650
+    public static readonly Color BorderSubtle = Color.FromArgb(35, 45, 67);
+    public static readonly Color TextPrimary = Color.FromArgb(245, 247, 255);       // #F5F7FF
+    public static readonly Color TextSecondary = Color.FromArgb(167, 178, 200);     // #A7B2C8
+    public static readonly Color TextMuted = Color.FromArgb(119, 131, 157);          // #77839D
+    public static readonly Color ColorSuccess = Color.FromArgb(74, 222, 128);       // #4ADE80
+    public static readonly Color ColorWarning = Color.FromArgb(251, 191, 36);       // #FBBF24
+    public static readonly Color ColorMeeting = Color.FromArgb(251, 113, 133);       // #FB7185
 
     private readonly AudioKeepAliveService _audioService;
     private readonly AppSettings _settings;
@@ -46,6 +46,8 @@ public sealed class MainForm : Form
     // Navigation Buttons (Dashboard, Smart Controls, Audio Devices, Call Protection, Settings, About)
     private readonly List<Button> _navButtons = new();
     private string _activePage = "Dashboard";
+    private ListView? _activityList;
+    private int _activityEntryCount = -1;
 
     // Dynamic Dashboard Controls
     private Label? _lblStatBattery;
@@ -105,7 +107,7 @@ public sealed class MainForm : Form
 
         var lblBrandName = new Label
         {
-            Text = "Bluetooth KeepAlive",
+            Text = "HOCO KeepAlive",
             ForeColor = TextPrimary,
             Font = new Font("Segoe UI", 11F, FontStyle.Bold),
             Location = new Point((int)(62 * dpiScale), 17),
@@ -114,7 +116,7 @@ public sealed class MainForm : Form
 
         var lblBrandSub = new Label
         {
-            Text = "Audio Suite · v1.0.4",
+            Text = $"Bluetooth Audio Utility · v{Application.ProductVersion}",
             ForeColor = TextMuted,
             Font = new Font("Segoe UI", 8F),
             Location = new Point((int)(63 * dpiScale), 41),
@@ -143,9 +145,12 @@ public sealed class MainForm : Form
         };
 
         AddNavButton(pnlNav, "Dashboard", "Dashboard", 0, dpiScale);
-        AddNavButton(pnlNav, "Smart Controls", "Smart Controls", 1, dpiScale);
-        AddNavButton(pnlNav, "Audio Devices", "Audio Devices", 2, dpiScale);
-        AddNavButton(pnlNav, "Settings", "Settings", 3, dpiScale);
+        AddNavButton(pnlNav, "Audio Devices", "Audio Devices", 1, dpiScale);
+        AddNavButton(pnlNav, "Smart Controls", "Smart Controls", 2, dpiScale);
+        AddNavButton(pnlNav, "Call Protection", "Call Protection", 3, dpiScale);
+        AddNavButton(pnlNav, "Activity", "Activity", 4, dpiScale);
+        AddNavButton(pnlNav, "Settings", "Settings", 5, dpiScale);
+        AddNavButton(pnlNav, "About & Updates", "About & Updates", 6, dpiScale);
 
         // Sidebar Footer User / Developer Card (Tausif Rahaman Raiyan)
         var pnlSidebarFooter = new Panel
@@ -239,7 +244,7 @@ public sealed class MainForm : Form
 
         var lblHeaderBrand = new Label
         {
-            Text = "Bluetooth KeepAlive  /  Professional Audio Suite · v1.0.4",
+            Text = $"HOCO KeepAlive  /  Bluetooth Audio Utility · v{Application.ProductVersion}",
             Font = new Font("Segoe UI", 9.2F, FontStyle.Regular),
             ForeColor = TextSecondary,
             Location = new Point((int)(28 * dpiScale), 20),
@@ -300,7 +305,7 @@ public sealed class MainForm : Form
 
         var lblWatermarkText = new Label
         {
-            Text = "Bluetooth KeepAlive v1.0.4 • Developed by Tausif Rahaman Raiyan",
+            Text = $"HOCO KeepAlive v{Application.ProductVersion} • Developed by Tausif Rahaman Raiyan",
             ForeColor = TextMuted,
             Font = new Font("Segoe UI", 8F),
             Dock = DockStyle.Left,
@@ -310,7 +315,7 @@ public sealed class MainForm : Form
 
         var lnkWatermarkGithub = new LinkLabel
         {
-            Text = "github.com/tausif-rahaman-raiyan/Bluetooth-KeepAlive",
+            Text = "github.com/tausif-rahaman-raiyan/HocoKeepAlive",
             LinkColor = AccentLavender,
             ActiveLinkColor = Color.White,
             VisitedLinkColor = AccentLavender,
@@ -320,7 +325,7 @@ public sealed class MainForm : Form
             AutoSize = true,
             Cursor = Cursors.Hand
         };
-        lnkWatermarkGithub.LinkClicked += (_, _) => OpenUrl("https://github.com/tausif-rahaman-raiyan/Bluetooth-KeepAlive");
+        lnkWatermarkGithub.LinkClicked += (_, _) => OpenUrl("https://github.com/tausif-rahaman-raiyan/HocoKeepAlive");
 
         pnlWatermark.Controls.Add(lblWatermarkText);
         pnlWatermark.Controls.Add(lnkWatermarkGithub);
@@ -401,6 +406,7 @@ public sealed class MainForm : Form
         _statsTimer = new System.Windows.Forms.Timer { Interval = 1000 };
         _statsTimer.Tick += (_, _) =>
         {
+            if (_activePage == "Activity") RefreshActivityList();
             if (_audioService.State == AudioEngineState.Running && _lblWaveContext != null)
             {
                 var dur = _audioService.RunningDuration;
@@ -462,6 +468,8 @@ public sealed class MainForm : Form
         if (pageTitle == "Overview") pageTitle = "Dashboard";
         if (pageTitle == "Audio Device") pageTitle = "Audio Devices";
         if (pageTitle == "Keep-Alive Engine") pageTitle = "Smart Controls";
+        if (pageTitle == "Audio Device") pageTitle = "Audio Devices";
+        if (pageTitle == "Keep-Alive Engine") pageTitle = "Smart Controls";
 
         _activePage = pageTitle;
 
@@ -498,6 +506,7 @@ public sealed class MainForm : Form
         _contentContainer.SuspendLayout();
         _contentContainer.AutoScrollPosition = new Point(0, 0);
         _contentContainer.Controls.Clear();
+        _activityList = null;
 
         switch (_activePage)
         {
@@ -512,6 +521,9 @@ public sealed class MainForm : Form
             case "Audio Devices":
             case "Audio Device":
                 RenderAudioDevicePage();
+                break;
+            case "Activity":
+                RenderActivityPage();
                 break;
             case "Call Protection":
                 RenderCallProtectionPage();
@@ -1467,7 +1479,169 @@ public sealed class MainForm : Form
     }
 
     // ==========================================
-    // 6. ABOUT & UPDATES PAGE
+    // 6. ACTIVITY PAGE
+    // ==========================================
+    private void RenderActivityPage()
+    {
+        var (contentWidth, leftOffset) = GetResponsiveLayout();
+        float dpiScale = DeviceDpi / 96f;
+        var pnl = new Panel
+        {
+            Width = contentWidth,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Location = new Point(leftOffset, (int)(20 * dpiScale))
+        };
+
+        var title = new Label
+        {
+            Text = "Activity",
+            Font = new Font("Segoe UI", 22F, FontStyle.Bold),
+            ForeColor = TextPrimary,
+            Location = new Point(0, 0),
+            AutoSize = true
+        };
+        var subtitle = new Label
+        {
+            Text = "Recent connection, recovery and audio-engine events",
+            Font = new Font("Segoe UI", 10F),
+            ForeColor = TextSecondary,
+            Location = new Point(2, 40),
+            AutoSize = true
+        };
+
+        var exportButton = new Button
+        {
+            Text = "Export report",
+            Size = new Size(112, 32),
+            Location = new Point(contentWidth - 244, 0),
+            Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            FlatStyle = FlatStyle.Flat,
+            BackColor = SurfaceSecondary,
+            ForeColor = AccentLavender,
+            Cursor = Cursors.Hand
+        };
+        exportButton.FlatAppearance.BorderColor = BorderColor;
+        exportButton.Click += (_, _) =>
+        {
+            using var dialog = new SaveFileDialog
+            {
+                Title = "Export Keep Alive diagnostic report",
+                FileName = $"Keep-Alive-Report-{DateTime.Now:yyyyMMdd-HHmm}.txt",
+                Filter = "Text report (*.txt)|*.txt"
+            };
+            if (dialog.ShowDialog(this) == DialogResult.OK)
+            {
+                File.WriteAllText(dialog.FileName, LogService.ExportReport());
+                MessageBox.Show(this, "Diagnostic report exported.", "Keep Alive", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        };
+
+        var openFolderButton = new Button
+        {
+            Text = "Open logs",
+            Size = new Size(88, 32),
+            Location = new Point(contentWidth - 124, 0),
+            Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            FlatStyle = FlatStyle.Flat,
+            BackColor = SurfaceSecondary,
+            ForeColor = AccentLavender,
+            Cursor = Cursors.Hand
+        };
+        openFolderButton.FlatAppearance.BorderColor = BorderColor;
+        openFolderButton.Click += (_, _) =>
+        {
+            try
+            {
+                Directory.CreateDirectory(LogService.LogDirectory);
+                Process.Start(new ProcessStartInfo("explorer.exe", LogService.LogDirectory) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Could not open log folder", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        };
+
+        var clearButton = new Button
+        {
+            Text = "Clear",
+            Size = new Size(64, 32),
+            Location = new Point(contentWidth - 324, 0),
+            Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            FlatStyle = FlatStyle.Flat,
+            BackColor = SurfaceSecondary,
+            ForeColor = TextSecondary,
+            Cursor = Cursors.Hand
+        };
+        clearButton.FlatAppearance.BorderColor = BorderColor;
+        clearButton.Click += (_, _) =>
+        {
+            var answer = MessageBox.Show(this, "Clear the in-app activity history? Exported log files will not be deleted.",
+                "Clear activity", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (answer == DialogResult.Yes)
+            {
+                LogService.Clear();
+                RefreshActivityList(force: true);
+            }
+        };
+
+        _activityList = new ListView
+        {
+            Location = new Point(0, 88),
+            Size = new Size(contentWidth, (int)(Math.Max(260, _contentContainer.ClientSize.Height - 130) * dpiScale)),
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+            View = View.Details,
+            FullRowSelect = true,
+            GridLines = false,
+            HideSelection = false,
+            BackColor = SurfacePrimary,
+            ForeColor = TextPrimary,
+            BorderStyle = BorderStyle.FixedSingle,
+            Font = new Font("Segoe UI", 8.5F)
+        };
+        _activityList.Columns.Add("Time", 150);
+        _activityList.Columns.Add("Level", 85);
+        _activityList.Columns.Add("Category", 150);
+        _activityList.Columns.Add("Event", Math.Max(240, contentWidth - 410));
+
+        pnl.Controls.Add(title);
+        pnl.Controls.Add(subtitle);
+        pnl.Controls.Add(exportButton);
+        pnl.Controls.Add(openFolderButton);
+        pnl.Controls.Add(clearButton);
+        pnl.Controls.Add(_activityList);
+        _contentContainer.Controls.Add(pnl);
+        RefreshActivityList(force: true);
+    }
+
+    private void RefreshActivityList(bool force = false)
+    {
+        if (_activityList == null || _activityList.IsDisposed) return;
+        var entries = LogService.GetEntries();
+        if (!force && entries.Count == _activityEntryCount) return;
+
+        _activityEntryCount = entries.Count;
+        _activityList.BeginUpdate();
+        _activityList.Items.Clear();
+        foreach (var entry in entries.Reverse().Take(300))
+        {
+            var item = new ListViewItem(entry.Timestamp.ToLocalTime().ToString("yyyy-MM-dd hh:mm:ss tt"));
+            item.SubItems.Add(entry.Severity.ToString());
+            item.SubItems.Add(entry.EventType);
+            item.SubItems.Add(entry.Message);
+            item.ForeColor = entry.Severity switch
+            {
+                LogSeverity.Error => Color.FromArgb(255, 125, 135),
+                LogSeverity.Warning => ColorWarning,
+                _ => TextPrimary
+            };
+            _activityList.Items.Add(item);
+        }
+        _activityList.EndUpdate();
+    }
+
+    // ==========================================
+    // 7. ABOUT & UPDATES PAGE
     // ==========================================
     private void RenderAboutPage()
     {
@@ -1487,7 +1661,7 @@ public sealed class MainForm : Form
 
         var lblTitle = new Label
         {
-            Text = "About Bluetooth KeepAlive",
+            Text = "About HOCO KeepAlive",
             Font = new Font("Segoe UI", 22F, FontStyle.Bold),
             ForeColor = TextPrimary,
             Location = new Point(0, curY),
@@ -1498,7 +1672,7 @@ public sealed class MainForm : Form
 
         var lblSub = new Label
         {
-            Text = "Professional Bluetooth audio keep-alive utility · Version 1.0.4",
+            Text = $"Native Windows Bluetooth audio utility · Version {Application.ProductVersion}",
             Font = new Font("Segoe UI", 10F),
             ForeColor = TextSecondary,
             Location = new Point(2, curY),
@@ -1524,7 +1698,7 @@ public sealed class MainForm : Form
 
         var lblApp = new Label
         {
-            Text = "Bluetooth KeepAlive — Version 1.0.4",
+            Text = $"HOCO KeepAlive — Version {Application.ProductVersion}",
             Font = new Font("Segoe UI", 12F, FontStyle.Bold),
             ForeColor = TextPrimary,
             Location = new Point(24, 20),
