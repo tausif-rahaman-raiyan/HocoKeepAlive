@@ -10,6 +10,7 @@ public sealed class KeepAliveContext : ApplicationContext
     private readonly NotifyIcon _tray;
     private readonly ToolStripMenuItem _toggleItem;
     private readonly AudioKeepAliveService _audioService;
+    private readonly BluetoothPresenceMonitor _bluetoothMonitor;
     private readonly AppSettings _settings;
     private readonly Icon _appIcon;
     private readonly Control _uiDispatcher;
@@ -41,6 +42,10 @@ public sealed class KeepAliveContext : ApplicationContext
             Channels = _settings.Channels,
             LatencyMs = _settings.LatencyMilliseconds
         };
+
+        _bluetoothMonitor = new BluetoothPresenceMonitor(_settings.LastKnownBluetoothDevice);
+        _bluetoothMonitor.AvailabilityChanged += OnBluetoothAvailabilityChanged;
+        _bluetoothMonitor.Start();
 
         _appIcon = LoadAppIcon();
 
@@ -126,6 +131,23 @@ public sealed class KeepAliveContext : ApplicationContext
         _mainForm.WindowState = FormWindowState.Normal;
         _mainForm.BringToFront();
         _mainForm.Activate();
+    }
+
+    private void OnBluetoothAvailabilityChanged(bool available, AudioDeviceInfo? device)
+    {
+        if (_isExiting || !available) return;
+
+        // Recover only when the user had already enabled Keep-Alive and the audio
+        // engine is waiting on a missing endpoint. Presence monitoring never starts
+        // a silent stream after an intentional user stop.
+        if (_audioService.State == AudioEngineState.DeviceUnavailable ||
+            _audioService.State == AudioEngineState.Recovering ||
+            _audioService.State == AudioEngineState.Error)
+        {
+            LogService.Log(LogSeverity.Info, "BluetoothMonitor",
+                $"Previously requested Keep-Alive can recover on returned endpoint: {device?.Name}");
+            _audioService.Start();
+        }
     }
 
     private void OnAudioStateChanged(AudioEngineState state, string? message)
@@ -230,6 +252,8 @@ public sealed class KeepAliveContext : ApplicationContext
 
         LogService.Log(LogSeverity.Info, "Lifecycle", "Application exiting cleanly.");
 
+        _bluetoothMonitor.AvailabilityChanged -= OnBluetoothAvailabilityChanged;
+        _bluetoothMonitor.Dispose();
         _audioService.Stop();
         _audioService.Dispose();
 
@@ -248,6 +272,8 @@ public sealed class KeepAliveContext : ApplicationContext
         if (disposing)
         {
             _audioService.StateChanged -= OnAudioStateChanged;
+            _bluetoothMonitor.AvailabilityChanged -= OnBluetoothAvailabilityChanged;
+            _bluetoothMonitor.Dispose();
             _audioService.Dispose();
             _uiDispatcher.Dispose();
             _tray.Dispose();
