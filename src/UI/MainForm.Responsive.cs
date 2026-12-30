@@ -62,11 +62,22 @@ public sealed partial class MainForm
 
             if (control is PictureBox picture)
             {
-                picture.Location = new Point(
-                    Math.Max(0, (_sidebarPanel.Width - picture.Width) / 2),
-                    picture.Parent is Panel parent && parent.Height < (int)Math.Round(100 * scale)
-                        ? (int)Math.Round(20 * scale)
-                        : Math.Max(0, (picture.Parent?.Height ?? picture.Height) / 2 - picture.Height / 2));
+                if (compact)
+                {
+                    picture.Location = new Point(
+                        Math.Max(0, (_sidebarPanel.Width - picture.Width) / 2),
+                        picture.Parent is Panel parent && parent.Height < (int)Math.Round(100 * scale)
+                            ? (int)Math.Round(20 * scale)
+                            : Math.Max(0, (picture.Parent?.Height ?? picture.Height) / 2 - picture.Height / 2));
+                }
+                else
+                {
+                    bool isBrandIcon = picture.Parent?.Controls.OfType<Label>()
+                        .Any(label => label.Text == "HOCO KeepAlive") == true;
+                    picture.Location = isBrandIcon
+                        ? new Point((int)Math.Round(16 * scale), (int)Math.Round(20 * scale))
+                        : new Point((int)Math.Round(10 * scale), (int)Math.Round(14 * scale));
+                }
             }
         }
 
