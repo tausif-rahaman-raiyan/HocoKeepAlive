@@ -7,7 +7,7 @@ using HocoKeepAlive.UI.Controls;
 
 namespace HocoKeepAlive.UI;
 
-public sealed class MainForm : Form
+public sealed partial class MainForm : Form
 {
     // v1.0.1 design system: deep navy surfaces, soft lavender accents and calm status colors.
     public static readonly Color BgMain = Color.FromArgb(14, 18, 32);               // #0E1220
@@ -65,7 +65,7 @@ public sealed class MainForm : Form
         Icon = appIcon;
         Text = "Bluetooth KeepAlive";
         ClientSize = new Size(1160, 750);
-        MinimumSize = new Size(920, 600);
+        MinimumSize = new Size(760, 520);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = BgMain;
         ForeColor = TextPrimary;
@@ -421,6 +421,7 @@ public sealed class MainForm : Form
         // Initial navigation to Dashboard
         NavigateTo("Dashboard");
         UpdateEngineDisplay();
+        ApplyResponsiveShell();
     }
 
     private static void EnableDoubleBuffering(Control control)
