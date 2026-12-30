@@ -160,7 +160,8 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: 13. Auto Create/Update GitHub Release on Every Push
+      - name: 13. Auto Create/Update GitHub Release on trusted push or requested dispatch
+        if: github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.publish_release)
         uses: softprops/action-gh-release@v2
         with:
           files: |
