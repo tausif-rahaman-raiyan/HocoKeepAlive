@@ -540,7 +540,7 @@ public sealed class AudioKeepAliveService : IDisposable
         }
         catch (Exception ex)
         {
-            LogService.Log(LogSeverity.Debug, "AudioEngine",
+            LogService.Log(LogSeverity.Info, "AudioEngine",
                 "Could not inspect all capture endpoints: " + ex.Message);
         }
 
