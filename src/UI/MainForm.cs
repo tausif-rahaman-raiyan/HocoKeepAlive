@@ -1541,42 +1541,34 @@ public sealed partial class MainForm : Form
             Width = contentWidth,
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            AutoScroll = false,
             Location = new Point(leftOffset, (int)(20 * dpiScale))
         };
 
-        int curY = 0;
-
-        var lblTitle = new Label
+        var title = new Label
         {
-            Text = "About HOCO KeepAlive",
+            Text = "About",
             Font = new Font("Segoe UI", 22F, FontStyle.Bold),
             ForeColor = TextPrimary,
-            Location = new Point(0, curY),
+            Location = new Point(0, 0),
             AutoSize = true
         };
-        pnl.Controls.Add(lblTitle);
-        curY += (int)(38 * dpiScale);
-
-        var lblSub = new Label
+        var subtitle = new Label
         {
-            Text = $"Native Windows Bluetooth audio utility · Version {Application.ProductVersion}",
+            Text = $"Keep Alive · Version {Application.ProductVersion}",
             Font = new Font("Segoe UI", 10F),
             ForeColor = TextSecondary,
-            Location = new Point(2, curY),
+            Location = new Point(2, (int)(40 * dpiScale)),
             AutoSize = true
         };
-        pnl.Controls.Add(lblSub);
-        curY += (int)(32 * dpiScale);
 
         var card = new Panel
         {
-            Location = new Point(0, curY),
-            Size = new Size(contentWidth, (int)(260 * dpiScale)),
+            Location = new Point(0, (int)(76 * dpiScale)),
+            Size = new Size(contentWidth, (int)(190 * dpiScale)),
             BackColor = SurfacePrimary,
             Padding = new Padding(24)
         };
-        card.Paint += (s, e) =>
+        card.Paint += (_, e) =>
         {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             using var pen = new Pen(BorderColor);
@@ -1584,56 +1576,84 @@ public sealed partial class MainForm : Form
             e.Graphics.DrawPath(pen, path);
         };
 
-        var lblApp = new Label
+        var description = new Label
         {
-            Text = $"HOCO KeepAlive — Version {Application.ProductVersion}",
-            Font = new Font("Segoe UI", 12F, FontStyle.Bold),
-            ForeColor = TextPrimary,
-            Location = new Point(24, 20),
-            AutoSize = true
-        };
-
-        var lblDesc = new Label
-        {
-            Text = "Designed specifically for Bluetooth speakers and wireless audio devices to prevent unwanted sleep standby and connection drops. Generates an low-overhead 48 kHz silent stream using NAudio to help prevent Bluetooth audio devices from entering standby.",
-            Font = new Font("Segoe UI", 9.2F),
+            Text = "A lightweight native Windows utility that helps keep Bluetooth audio devices awake using a low-overhead silent audio stream.",
+            Font = new Font("Segoe UI", 9.5F),
             ForeColor = TextSecondary,
-            Location = new Point(24, 52),
-            Size = new Size(contentWidth - 64, 60)
+            Location = new Point(24, 24),
+            Size = new Size(Math.Max(220, contentWidth - 48), (int)(54 * dpiScale))
         };
 
-        var btnGithub = new Button
+        var updateButton = new Button
         {
-            Text = "Open GitHub Repo →",
+            Text = "Check for updates",
             Font = new Font("Segoe UI", 9F, FontStyle.Bold),
             ForeColor = Color.White,
             BackColor = AccentCrimson,
             FlatStyle = FlatStyle.Flat,
-            Size = new Size(180, 36),
-            Location = new Point(24, 190),
-            Cursor         var btnPair = new Button
-        {
-            Text = "🔗 Re-Pair Speaker",
-            Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-            ForeColor = Color.White,
-            BackColor = Color.FromArgb(34, 36, 48),
-            FlatStyle = FlatStyle.Flat,
             Size = new Size(160, 36),
-            Location = new Point(214, 190),
+            Location = new Point(24, (int)(112 * dpiScale)),
             Cursor = Cursors.Hand
         };
-        btnPair.FlatAppearance.BorderSize = 0;
-        btnPair.Click += (_, _) =>
+        updateButton.FlatAppearance.BorderSize = 0;
+        updateButton.Click += async (_, _) =>
         {
-            bool ok = BluetoothManagerService.TriggerAutoRePairAndConnect(_settings.PreferredDeviceName);
-            MessageBox.Show(ok ? "Auto-pair and Bluetooth connection request sent to Windows." : "Failed to trigger auto-pair.", "Bluetooth Re-Pair", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            updateButton.Enabled = false;
+            updateButton.Text = "Checking...";
+            try
+            {
+                var info = await UpdateService.CheckForUpdatesAsync();
+                if (info.IsUpdateAvailable)
+                {
+                    var result = MessageBox.Show(
+                        $"New update available: v{info.LatestVersion}\\n\\n{info.ReleaseNotes}\\n\\nDownload the installer?",
+                        "Update available", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+                    if (result == DialogResult.Yes)
+                        UpdateService.LaunchUpdate(info.SetupDownloadUrl ?? info.HtmlUrl);
+                }
+                else
+                {
+                    MessageBox.Show($"You are running the latest version (v{info.CurrentVersion}).",
+                        "Keep Alive", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Update check failed", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            finally
+            {
+                updateButton.Enabled = true;
+                updateButton.Text = "Check for updates";
+            }
         };
 
-        card.Controls.Add(lblApp);
-        card.Controls.Add(lblDesc);
-        card.Controls.Add(btnCheckUpdates);
-        card.Controls.Add(btnPair);
+        var repairButton = new Button
+        {
+            Text = "Reconnect speaker",
+            Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+            ForeColor = TextPrimary,
+            BackColor = SurfaceSecondary,
+            FlatStyle = FlatStyle.Flat,
+            Size = new Size(160, 36),
+            Location = new Point(196, (int)(112 * dpiScale)),
+            Cursor = Cursors.Hand
+        };
+        repairButton.FlatAppearance.BorderColor = BorderColor;
+        repairButton.Click += (_, _) =>
+        {
+            bool ok = BluetoothManagerService.TriggerAutoRePairAndConnect(_settings.PreferredDeviceName);
+            MessageBox.Show(this,
+                ok ? "A reconnect request was sent to Windows." : "Could not send the reconnect request.",
+                "Bluetooth", MessageBoxButtons.OK, ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+        };
 
+        card.Controls.Add(description);
+        card.Controls.Add(updateButton);
+        card.Controls.Add(repairButton);
+        pnl.Controls.Add(title);
+        pnl.Controls.Add(subtitle);
         pnl.Controls.Add(card);
         _contentContainer.Controls.Add(pnl);
     }
