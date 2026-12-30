@@ -42,14 +42,21 @@ public sealed class BluetoothPresenceMonitor : IDisposable
         try
         {
             var devices = AudioDeviceService.GetPlaybackDevices();
-            if (!string.IsNullOrWhiteSpace(_preferredDeviceName))
+            bool useAnyBluetoothEndpoint =
+                string.IsNullOrWhiteSpace(_preferredDeviceName) ||
+                _preferredDeviceName.Contains("default", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(_preferredDeviceName, "Bluetooth Wireless Speaker", StringComparison.OrdinalIgnoreCase);
+
+            if (useAnyBluetoothEndpoint)
+            {
+                match = devices.FirstOrDefault(device => device.DeviceNumber >= 0 && device.IsBluetooth);
+            }
+            else
             {
                 match = devices.FirstOrDefault(device =>
                     device.DeviceNumber >= 0 &&
                     device.Name.Contains(_preferredDeviceName, StringComparison.OrdinalIgnoreCase));
             }
-
-            match ??= devices.FirstOrDefault(device => device.DeviceNumber >= 0 && device.IsBluetooth);
             available = match != null;
         }
         catch (Exception ex)
