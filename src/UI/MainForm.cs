@@ -1595,20 +1595,11 @@ public sealed partial class MainForm : Form
 
         var lblDesc = new Label
         {
-            Text = "Designed specifically for Bluetooth speakers and wireless audio devices to prevent unwanted sleep standby and connection drops. Generates an imperceptible, lightweight 48 kHz silent stream using NAudio with zero CPU and memory footprint.",
+            Text = "Designed specifically for Bluetooth speakers and wireless audio devices to prevent unwanted sleep standby and connection drops. Generates an low-overhead 48 kHz silent stream using NAudio to help prevent Bluetooth audio devices from entering standby.",
             Font = new Font("Segoe UI", 9.2F),
             ForeColor = TextSecondary,
             Location = new Point(24, 52),
             Size = new Size(contentWidth - 64, 60)
-        };
-
-        var lblDev = new Label
-        {
-            Text = "Developer: Tausif Rahaman Raiyan\nLicense: MIT Open Source\nAudio Engine: NAudio 2.2.1 Core WaveOut / WASAPI",
-            Font = new Font("Segoe UI", 9F),
-            ForeColor = AccentLavender,
-            Location = new Point(24, 122),
-            Size = new Size(contentWidth - 64, 54)
         };
 
         var btnGithub = new Button
@@ -1620,51 +1611,7 @@ public sealed partial class MainForm : Form
             FlatStyle = FlatStyle.Flat,
             Size = new Size(180, 36),
             Location = new Point(24, 190),
-            Cursor = Cursors.Hand
-        };
-        btnGithub.FlatAppearance.BorderSize = 0;
-        btnGithub.Click += (_, _) => OpenUrl("https://github.com/tausif-rahaman-raiyan/Bluetooth-KeepAlive");
-
-        var btnCheckUpdates = new Button
-        {
-            Text = "⚡ Check for Updates",
-            Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-            ForeColor = Color.White,
-            BackColor = Color.FromArgb(34, 36, 48),
-            FlatStyle = FlatStyle.Flat,
-            Size = new Size(180, 36),
-            Location = new Point(214, 190),
-            Cursor = Cursors.Hand
-        };
-        btnCheckUpdates.FlatAppearance.BorderSize = 0;
-        btnCheckUpdates.Click += async (_, _) =>
-        {
-            btnCheckUpdates.Enabled = false;
-            btnCheckUpdates.Text = "Checking...";
-            var info = await UpdateService.CheckForUpdatesAsync();
-            btnCheckUpdates.Enabled = true;
-            btnCheckUpdates.Text = "⚡ Check for Updates";
-
-            if (info.IsUpdateAvailable)
-            {
-                var result = MessageBox.Show(
-                    $"New Update Available!\n\nRelease: {info.ReleaseName}\nLatest Version: v{info.LatestVersion}\n\nChangelog:\n{info.ReleaseNotes}\n\nWould you like to download the update setup installer?",
-                    "Keep Alive Update Available",
-                    MessageBoxButtons.YesNo,
-                    MessageBoxIcon.Information
-                );
-                if (result == DialogResult.Yes)
-                {
-                    UpdateService.LaunchUpdate(info.SetupDownloadUrl ?? info.HtmlUrl);
-                }
-            }
-            else
-            {
-                MessageBox.Show($"You are running the latest version (v{info.CurrentVersion}).\nGitHub Release: {info.ReleaseName}", "Keep Alive Up To Date", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
-        };
-
-        var btnPair = new Button
+            Cursor         var btnPair = new Button
         {
             Text = "🔗 Re-Pair Speaker",
             Font = new Font("Segoe UI", 9F, FontStyle.Bold),
@@ -1672,7 +1619,7 @@ public sealed partial class MainForm : Form
             BackColor = Color.FromArgb(34, 36, 48),
             FlatStyle = FlatStyle.Flat,
             Size = new Size(160, 36),
-            Location = new Point(404, 190),
+            Location = new Point(214, 190),
             Cursor = Cursors.Hand
         };
         btnPair.FlatAppearance.BorderSize = 0;
@@ -1684,8 +1631,6 @@ public sealed partial class MainForm : Form
 
         card.Controls.Add(lblApp);
         card.Controls.Add(lblDesc);
-        card.Controls.Add(lblDev);
-        card.Controls.Add(btnGithub);
         card.Controls.Add(btnCheckUpdates);
         card.Controls.Add(btnPair);
 
