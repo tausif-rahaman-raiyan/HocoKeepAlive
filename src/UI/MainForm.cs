@@ -146,7 +146,6 @@ public sealed partial class MainForm : Form
         // Order docking in sidebar
         _sidebarPanel.Controls.Clear();
         _sidebarPanel.Controls.Add(pnlBrand);
-        _sidebarPanel.Controls.Add(pnlSidebarFooter);
         _sidebarPanel.Controls.Add(pnlNav);
         pnlNav.BringToFront();
 
