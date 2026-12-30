@@ -28,6 +28,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="native\audio-core\target\x86_64-pc-windows-msvc\release\hoco_audio_core.dll"
+             Condition="Exists('native\audio-core\target\x86_64-pc-windows-msvc\release\hoco_audio_core.dll')"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="assets\hoco-keepalive.ico" />
     <PackageReference Include="NAudio" Version="2.2.1" />
   </ItemGroup>
