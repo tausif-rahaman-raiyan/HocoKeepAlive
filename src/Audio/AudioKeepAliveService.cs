@@ -300,6 +300,19 @@ public sealed class AudioKeepAliveService : IDisposable
                 return false;
             }
 
+            // Detect capture use BEFORE opening the playback endpoint. Initializing WaveOut
+            // first can reserve the Bluetooth A2DP endpoint just as a call requests Hands-Free audio.
+            if (_callProtectionMode && IsCaptureOrCallActive())
+            {
+                _startedAt = DateTime.UtcNow;
+                _lastError = null;
+                _lastCallOrMicDetectedUtc = DateTime.UtcNow;
+                LogService.Log(LogSeverity.Info, "AudioEngine", "Active microphone/call capture detected on a Windows input endpoint. Playback keep-alive was not opened.");
+                SetState(AudioEngineState.PausedByCallOrMic, "Microphone / voice call active. Bluetooth call audio has priority.");
+                StartActivityWatchdog();
+                return true;
+            }
+
             _provider = new SilentWaveProvider(SampleRate, Channels);
             _output = new WaveOutEvent
             {
@@ -310,19 +323,6 @@ public sealed class AudioKeepAliveService : IDisposable
 
             _output.PlaybackStopped += OnPlaybackStopped;
             _output.Init(_provider);
-
-            // WhatsApp & Call Protection: If microphone / call is ALREADY active, do not lock audio endpoint!
-            if (_callProtectionMode && IsCaptureOrCallActive())
-            {
-                _startedAt = DateTime.UtcNow;
-                _lastError = null;
-                _lastCallOrMicDetectedUtc = DateTime.UtcNow;
-                CleanupOutput();
-                LogService.Log(LogSeverity.Info, "AudioEngine", "WhatsApp / Voice Call or Microphone active. Keep-alive endpoint released to enable Bluetooth mic.");
-                SetState(AudioEngineState.PausedByCallOrMic, "Call / Mic in use (e.g. WhatsApp video call). Keep-alive endpoint released to enable Bluetooth microphone.");
-                StartActivityWatchdog();
-                return true;
-            }
 
             // Check if other audio is ALREADY playing before starting
             float initialPeak = GetMasterPeakValue();
@@ -399,7 +399,7 @@ public sealed class AudioKeepAliveService : IDisposable
     private void StartActivityWatchdog()
     {
         StopActivityWatchdog();
-        // Check audio peak & call capture every 200 ms with ultra-low CPU overhead
+        // Check capture sessions and audio activity every 200 ms; endpoint checks are isolated per device.
         _activityWatchdogTimer = new System.Threading.Timer(OnActivityWatchdogTick, null, 250, 200);
     }
 
@@ -498,44 +498,50 @@ public sealed class AudioKeepAliveService : IDisposable
     /// </summary>
     private bool IsCaptureOrCallActive()
     {
+        // Do not rely only on the default communications microphone: WhatsApp and browsers
+        // can select a different input endpoint in Windows or in their own app settings.
         try
         {
             _mmEnumerator ??= new MMDeviceEnumerator();
+            var captureEndpoints = _mmEnumerator.EnumerateAudioEndPoints(
+                DataFlow.Capture, DeviceState.Active);
 
-            // Check default communications capture device (WhatsApp / Zoom / Skype / Teams)
-            using var commCapture = _mmEnumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
-            if (commCapture != null && commCapture.State == DeviceState.Active)
+            foreach (MMDevice capture in captureEndpoints)
             {
-                float peak = commCapture.AudioMeterInformation?.MasterPeakValue ?? 0f;
-                if (peak > 0.0005f) return true;
-
-                var sessionManager = commCapture.AudioSessionManager;
-                if (sessionManager != null)
+                try
                 {
-                    var sessions = sessionManager.Sessions;
+                    // An active capture session is a stronger signal than microphone peak level:
+                    // a quiet caller may produce zero peak while the microphone is still in use.
+                    var sessions = capture.AudioSessionManager.Sessions;
                     for (int i = 0; i < sessions.Count; i++)
                     {
-                        var session = sessions[i];
-                        if (session.State == AudioSessionState.AudioSessionStateActive)
+                        try
                         {
-                            return true;
+                            if (sessions[i].State == AudioSessionState.AudioSessionStateActive)
+                                return true;
+                        }
+                        catch
+                        {
+                            // A session can disappear while Windows is updating the device list.
                         }
                     }
+
+                    // Fallback for drivers that do not expose capture sessions correctly.
+                    if ((capture.AudioMeterInformation?.MasterPeakValue ?? 0f) > 0.0005f)
+                        return true;
+                }
+                catch
+                {
+                    // Continue checking the remaining active microphones.
                 }
             }
-
-            // Also check default multimedia capture
-            using var multimediaCapture = _mmEnumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Multimedia);
-            if (multimediaCapture != null && multimediaCapture.State == DeviceState.Active)
-            {
-                float peak = multimediaCapture.AudioMeterInformation?.MasterPeakValue ?? 0f;
-                if (peak > 0.0005f) return true;
-            }
         }
-        catch
+        catch (Exception ex)
         {
-            // Fallback: MMDevice API query failed
+            LogService.Log(LogSeverity.Debug, "AudioEngine",
+                "Could not inspect all capture endpoints: " + ex.Message);
         }
+
         return false;
     }
 
