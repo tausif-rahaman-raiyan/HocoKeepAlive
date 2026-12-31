@@ -35,8 +35,8 @@ public sealed class SilentWaveProvider : IWaveProvider
         int frames = count / bytesPerFrame;
         for (int frame = 0; frame < frames; frame++)
         {
-            long sample = _sampleIndex++;
-            short value = ((sample % Math.Max(2, WaveFormat.SampleRate / 18000)) < 1) ? (short)1 : (short)-1;
+            long phase = (_sampleIndex++ * 18000L) % WaveFormat.SampleRate;
+            short value = phase < WaveFormat.SampleRate / 2 ? (short)1 : (short)-1;
             int frameOffset = offset + frame * bytesPerFrame;
             for (int channel = 0; channel < WaveFormat.Channels; channel++)
             {
