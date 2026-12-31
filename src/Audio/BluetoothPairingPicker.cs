@@ -17,10 +17,7 @@ public static class BluetoothPairingPicker
         var picker = new DevicePicker();
         picker.Filter.SupportedDeviceSelectors.Add(BluetoothDevice.GetDeviceSelector());
 
-        TypedEventHandler<DevicePicker, DeviceSelectedEventArgs>? selected = null;
-        TypedEventHandler<DevicePicker, object>? dismissed = null;
-
-        selected = async (_, args) =>
+        picker.DeviceSelected += async (_, args) =>
         {
             try
             {
@@ -48,10 +45,7 @@ public static class BluetoothPairingPicker
                 picker.Hide();
             }
         };
-
-        dismissed = (_, _) => completion.TrySetResult("Pairing cancelled.");
-        picker.DeviceSelected += selected;
-        picker.DisconnectButtonClicked += dismissed;
+        picker.DevicePickerDismissed += (_, _) => completion.TrySetResult("Pairing cancelled.");
         picker.Show(anchor);
         return completion.Task;
     }
