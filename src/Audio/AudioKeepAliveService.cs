@@ -248,7 +248,7 @@ public sealed class AudioKeepAliveService : IDisposable
     {
         lock (_syncRoot)
         {
-            if (_state == AudioEngineState.Running || _state == AudioEngineState.PausedByOtherAudio || _state == AudioEngineState.PausedByCallOrMic)
+            if (_state == AudioEngineState.Running || _state == AudioEngineState.PausedByOtherAudio || _state == AudioEngineState.PausedByCallOrMic || _state == AudioEngineState.DeviceUnavailable || _state == AudioEngineState.Recovering || _state == AudioEngineState.Starting)
             {
                 Stop();
             }
