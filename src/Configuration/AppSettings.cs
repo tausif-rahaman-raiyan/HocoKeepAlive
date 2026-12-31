@@ -13,6 +13,7 @@ public sealed class AppSettings
     public string PreferredDeviceName { get; set; } = "Windows Default Playback Device";
     public bool StartOnWindowsStartup { get; set; } = false;
     public bool AutoStartStreamOnLaunch { get; set; } = false;
+    public bool AutoStartAfterWake { get; set; } = true;
     public bool StartMinimizedToTray { get; set; } = false;
     public bool MinimizeToTrayOnClose { get; set; } = true;
     public bool ShowNotifications { get; set; } = true;
