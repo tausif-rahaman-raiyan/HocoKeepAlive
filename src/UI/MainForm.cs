@@ -187,7 +187,7 @@ public sealed partial class MainForm : Form
         AddToggle(card, "WhatsApp microphone protection", "Pause the silent audio stream while a microphone or call is active.", 22, 22,
             _settings.CallProtectionMode, value => { _settings.CallProtectionMode = value; _audio.CallProtectionMode = value; Save(); });
         AddToggle(card, "Pause during music and video", "Yield the audio endpoint while other apps play media.", 22, 108,
-            _settings.AutoPauseOnOtherAudio, value => { _settings.AutoPauseOnOtherAudio = value; _audio.AutoPauseOnOtherAudio = value; Save(); });
+            _settings.AutoPauseOnOtherAudio, value => { _settings.AutoPauseOnOtherAudio = value; _audio.AutoPauseOnOtherAudio = value; _settings.AlwaysKeepStreamActive = !value; _audio.AlwaysKeepStreamActive = !value; Save(); });
         AddToggle(card, "Prefer Bluetooth speaker", "Select a Bluetooth playback endpoint when one is available.", 22, 194,
             _settings.PreferBluetoothSoundbox, value => { _settings.PreferBluetoothSoundbox = value; _audio.PreferBluetoothSoundbox = value; Save(); });
         page.Controls.Add(card);
