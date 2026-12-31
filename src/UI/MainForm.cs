@@ -93,7 +93,7 @@ public sealed partial class MainForm : Form
     {
         _content.Controls.Clear();
         var page = Page("Connection overview", "A simple view of your Bluetooth keep-alive state.");
-        var statusCard = Card(0, 76, 650, 176);
+        var statusCard = Card(0, 76, Math.Max(520, _content.ClientSize.Width - 24), 176);
         _statusTitle.Location = new Point(24, 24);
         _statusDescription.Location = new Point(26, 66);
         _startStop.Location = new Point(24, 108);
@@ -102,7 +102,7 @@ public sealed partial class MainForm : Form
         statusCard.Controls.Add(_startStop);
         page.Controls.Add(statusCard);
 
-        var deviceCard = Card(0, 270, 650, 104);
+        var deviceCard = Card(0, 270, Math.Max(520, _content.ClientSize.Width - 24), 104);
         AddLabel(deviceCard, "SELECTED DEVICE", 22, 18, 8.5F, TextSoft, true);
         _deviceSummary.Location = new Point(22, 48);
         deviceCard.Controls.Add(_deviceSummary);
@@ -112,7 +112,7 @@ public sealed partial class MainForm : Form
         deviceCard.Controls.Add(pair);
         page.Controls.Add(deviceCard);
 
-        var note = Card(0, 392, 650, 116);
+        var note = Card(0, 392, Math.Max(520, _content.ClientSize.Width - 24), 116);
         AddLabel(note, "AUTOMATIC BEHAVIOUR", 22, 18, 8.5F, TextSoft, true);
         AddLabel(note, "Media playback pauses the silent stream. It resumes when playback ends.", 22, 47, 10, TextMain);
         AddLabel(note, "WhatsApp microphone activity temporarily releases the Bluetooth audio stream.", 22, 73, 10, TextSoft);
@@ -124,9 +124,9 @@ public sealed partial class MainForm : Form
     {
         _content.Controls.Clear();
         var page = Page("Bluetooth device", "Choose an available playback endpoint or open Windows pairing.");
-        var card = Card(0, 76, 650, 230);
+        var card = Card(0, 76, Math.Max(520, _content.ClientSize.Width - 24), 230);
         AddLabel(card, "PLAYBACK DEVICE", 22, 22, 8.5F, TextSoft, true);
-        _devicePicker = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(22, 55), Width = 590, Height = 34, BackColor = SurfaceAlt, ForeColor = TextMain, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 10) };
+        _devicePicker = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(22, 55), Width = Math.Max(350, card.ClientSize.Width - 60), Height = 34, BackColor = SurfaceAlt, ForeColor = TextMain, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 10) };
         var devices = AudioDeviceService.GetPlaybackDevices();
         foreach (var device in devices) _devicePicker.Items.Add(device);
         _devicePicker.DisplayMember = "Name";
@@ -167,7 +167,7 @@ public sealed partial class MainForm : Form
     {
         _content.Controls.Clear();
         var page = Page("Protection", "Keep the Bluetooth microphone available during calls.");
-        var card = Card(0, 76, 650, 290);
+        var card = Card(0, 76, Math.Max(520, _content.ClientSize.Width - 24), 290);
         AddToggle(card, "WhatsApp microphone protection", "Pause the silent audio stream while a microphone or call is active.", 22, 22,
             _settings.CallProtectionMode, value => { _settings.CallProtectionMode = value; _audio.CallProtectionMode = value; Save(); });
         AddToggle(card, "Pause during music and video", "Yield the audio endpoint while other apps play media.", 22, 108,
@@ -182,7 +182,7 @@ public sealed partial class MainForm : Form
     {
         _content.Controls.Clear();
         var page = Page("Preferences", "Connection and startup behaviour.");
-        var card = Card(0, 76, 650, 290);
+        var card = Card(0, 76, Math.Max(520, _content.ClientSize.Width - 24), 290);
         AddToggle(card, "Allow trusted paired device connections", "Reconnect only to devices already paired and trusted by Windows.", 22, 22,
             _settings.AutoAllowTrustedConnections, value => { _settings.AutoAllowTrustedConnections = value; Save(); });
         AddToggle(card, "Auto-reconnect", "Retry the selected device when its playback endpoint returns.", 22, 108,
@@ -196,7 +196,7 @@ public sealed partial class MainForm : Form
 
     private Panel Page(string title, string description)
     {
-        var page = new Panel { Width = Math.Max(650, _content.ClientSize.Width - 24), Height = 560, BackColor = Background };
+        var page = new Panel { Width = Math.Max(520, _content.ClientSize.Width - 24), Height = 560, BackColor = Background };
         AddLabel(page, title, 0, 0, 21, TextMain, true);
         AddLabel(page, description, 2, 38, 9.5F, TextSoft);
         return page;
@@ -221,7 +221,7 @@ public sealed partial class MainForm : Form
     {
         var heading = new Label { Text = title, Location = new Point(x, y), AutoSize = true, ForeColor = TextMain, Font = new Font("Segoe UI", 10, FontStyle.Bold) };
         var detail = new Label { Text = description, Location = new Point(x, y + 27), AutoSize = true, ForeColor = TextSoft, Font = new Font("Segoe UI", 8.5F) };
-        var toggle = new CheckBox { Checked = initial, Text = "Enabled", AutoSize = true, Location = new Point(510, y + 3), ForeColor = Accent, BackColor = Surface };
+        var toggle = new CheckBox { Checked = initial, Text = "Enabled", AutoSize = true, Location = new Point(Math.Max(390, parent.ClientSize.Width - 125), y + 3), ForeColor = Accent, BackColor = Surface };
         toggle.CheckedChanged += (_, _) => changed(toggle.Checked);
         parent.Controls.Add(heading);
         parent.Controls.Add(detail);
