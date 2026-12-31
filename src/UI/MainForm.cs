@@ -24,6 +24,8 @@ public sealed partial class MainForm : Form
     private readonly System.Windows.Forms.Timer _refreshTimer;
     private ComboBox? _devicePicker;
     private bool _closing;
+    private bool _wasActiveBeforeSleep;
+    private readonly System.Windows.Forms.Timer _wakeRecoveryTimer = new() { Interval = 1800 };
 
     public MainForm(AudioKeepAliveService audioService, AppSettings settings, Icon appIcon, Action onExit)
     {
@@ -75,6 +77,15 @@ public sealed partial class MainForm : Form
         _refreshTimer = new System.Windows.Forms.Timer { Interval = 1000 };
         _refreshTimer.Tick += (_, _) => UpdateStatus();
         _refreshTimer.Start();
+        _wakeRecoveryTimer.Tick += (_, _) =>
+        {
+            _wakeRecoveryTimer.Stop();
+            if (_settings.AutoStartAfterWake && _wasActiveBeforeSleep)
+            {
+                _wasActiveBeforeSleep = false;
+                _audio.Start();
+            }
+        };
         ShowOverview();
         UpdateStatus();
         FormClosing += OnFormClosing;
@@ -183,7 +194,7 @@ public sealed partial class MainForm : Form
     {
         _content.Controls.Clear();
         var page = Page("Protection", "Keep the Bluetooth microphone available during calls.");
-        var card = Card(0, 76, Math.Max(520, _content.ClientSize.Width - 24), 290);
+        var card = Card(0, 76, Math.Max(520, _content.ClientSize.Width - 24), 370);
         AddToggle(card, "WhatsApp microphone protection", "Pause the silent audio stream while a microphone or call is active.", 22, 22,
             _settings.CallProtectionMode, value => { _settings.CallProtectionMode = value; _audio.CallProtectionMode = value; Save(); });
         AddToggle(card, "Pause during music and video", "Yield the audio endpoint while other apps play media.", 22, 108,
@@ -205,8 +216,10 @@ public sealed partial class MainForm : Form
             _settings.AutoReconnectOnDeviceAvailable, value => { _settings.AutoReconnectOnDeviceAvailable = value; _audio.AutoReconnect = value; Save(); });
         AddToggle(card, "Start with Windows", "Launch Keep Alive in the notification area.", 22, 194,
             _settings.StartOnWindowsStartup, value => { _settings.StartOnWindowsStartup = value; Save(); });
+        AddToggle(card, "Recover after Sleep / Hibernate", "Restore protection after Windows wakes, if it was active before sleep.", 22, 280,
+            _settings.AutoStartAfterWake, value => { _settings.AutoStartAfterWake = value; Save(); });
         page.Controls.Add(card);
-        AddLabel(page, "Windows still requires confirmation when pairing a new device. Keep Alive does not silently accept unknown devices.", 4, 390, 9, TextSoft);
+        AddLabel(page, "Windows still requires confirmation when pairing a new device. Keep Alive does not silently accept unknown devices.", 4, 470, 9, TextSoft);
         _content.Controls.Add(page);
     }
 
@@ -303,6 +316,32 @@ public sealed partial class MainForm : Form
         }
     }
 
+    protected override void WndProc(ref Message m)
+    {
+        const int WmPowerBroadcast = 0x0218;
+        const int PbtApmSuspend = 0x0004;
+        const int PbtApmResumeSuspend = 0x0007;
+        const int PbtApmResumeAutomatic = 0x0012;
+        const int PbtApmResumeCritical = 0x0006;
+
+        if (m.Msg == WmPowerBroadcast)
+        {
+            int powerEvent = unchecked((int)m.WParam.ToInt64());
+            if (powerEvent == PbtApmSuspend)
+            {
+                _wasActiveBeforeSleep = _audio.State is AudioEngineState.Running or AudioEngineState.PausedByOtherAudio or AudioEngineState.PausedByCallOrMic or AudioEngineState.Recovering or AudioEngineState.DeviceUnavailable;
+                _wakeRecoveryTimer.Stop();
+            }
+            else if (_settings.AutoStartAfterWake && _wasActiveBeforeSleep &&
+                     powerEvent is PbtApmResumeSuspend or PbtApmResumeAutomatic or PbtApmResumeCritical)
+            {
+                _wakeRecoveryTimer.Stop();
+                _wakeRecoveryTimer.Start();
+            }
+        }
+        base.WndProc(ref m);
+    }
+
     private void OnFormClosing(object? sender, FormClosingEventArgs e)
     {
         if (_settings.MinimizeToTrayOnClose && e.CloseReason == CloseReason.UserClosing && !_closing)
@@ -319,6 +358,8 @@ public sealed partial class MainForm : Form
             _closing = true;
             _refreshTimer.Stop();
             _refreshTimer.Dispose();
+            _wakeRecoveryTimer.Stop();
+            _wakeRecoveryTimer.Dispose();
             _audio.StateChanged -= AudioStateChanged;
         }
         base.Dispose(disposing);
