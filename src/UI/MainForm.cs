@@ -239,7 +239,7 @@ public sealed partial class MainForm : Form
     private void UpdateStatus()
     {
         var state = _audio.State;
-        bool active = state is AudioEngineState.Running or AudioEngineState.PausedByOtherAudio or AudioEngineState.PausedByCallOrMic or AudioEngineState.Recovering;
+        bool active = state is AudioEngineState.Running or AudioEngineState.PausedByOtherAudio or AudioEngineState.PausedByCallOrMic or AudioEngineState.Recovering or AudioEngineState.DeviceUnavailable or AudioEngineState.Starting;
         _startStop.Text = active ? "Stop protection" : "Start protection";
         _startStop.BackColor = active ? Color.FromArgb(190, 76, 88) : Accent;
         switch (state)
