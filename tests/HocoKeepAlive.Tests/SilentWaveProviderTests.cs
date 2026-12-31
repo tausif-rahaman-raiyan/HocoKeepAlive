@@ -16,16 +16,11 @@ public class SilentWaveProviderTests
     }
 
     [Fact]
-    public void Read_FillsBufferWithDigitalZeros()
+    public void Read_FillsBufferWithDigitalZeros_WhenDitherIsDisabled()
     {
-        var provider = new SilentWaveProvider();
+        var provider = new SilentWaveProvider(useAntiSleepDither: false);
         byte[] buffer = new byte[1024];
-
-        // Seed with non-zero bytes to ensure provider clears them
-        for (int i = 0; i < buffer.Length; i++)
-        {
-            buffer[i] = (byte)(i % 255 + 1);
-        }
+        Array.Fill(buffer, (byte)0xFF);
 
         int bytesRead = provider.Read(buffer, 0, buffer.Length);
 
@@ -34,36 +29,20 @@ public class SilentWaveProviderTests
     }
 
     [Fact]
-    public void Read_RespectsOffsetAndCount()
+    public void Read_RespectsOffsetAndCount_WhenDitherIsDisabled()
     {
-        var provider = new SilentWaveProvider();
+        var provider = new SilentWaveProvider(useAntiSleepDither: false);
         byte[] buffer = new byte[100];
         Array.Fill(buffer, (byte)0xFF);
 
-        int offset = 20;
-        int count = 60;
-
+        const int offset = 20;
+        const int count = 60;
         int bytesRead = provider.Read(buffer, offset, count);
 
         Assert.Equal(count, bytesRead);
-
-        // Bytes before offset should be untouched
-        for (int i = 0; i < offset; i++)
-        {
-            Assert.Equal((byte)0xFF, buffer[i]);
-        }
-
-        // Bytes inside range should be cleared to 0
-        for (int i = offset; i < offset + count; i++)
-        {
-            Assert.Equal(0, buffer[i]);
-        }
-
-        // Bytes after range should be untouched
-        for (int i = offset + count; i < buffer.Length; i++)
-        {
-            Assert.Equal((byte)0xFF, buffer[i]);
-        }
+        Assert.All(buffer.Take(offset), b => Assert.Equal((byte)0xFF, b));
+        Assert.All(buffer.Skip(offset).Take(count), b => Assert.Equal((byte)0, b));
+        Assert.All(buffer.Skip(offset + count), b => Assert.Equal((byte)0xFF, b));
     }
 
     [Fact]
@@ -75,6 +54,6 @@ public class SilentWaveProviderTests
         Assert.Throws<ArgumentNullException>(() => provider.Read(null!, 0, 10));
         Assert.Throws<ArgumentOutOfRangeException>(() => provider.Read(buffer, -1, 10));
         Assert.Throws<ArgumentOutOfRangeException>(() => provider.Read(buffer, 0, -1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => provider.Read(buffer, 45, 10)); // exceeds buffer
+        Assert.Throws<ArgumentOutOfRangeException>(() => provider.Read(buffer, 45, 10));
     }
 }

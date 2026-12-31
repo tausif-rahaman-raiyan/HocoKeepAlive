@@ -13,13 +13,15 @@ public sealed class AppSettings
     public string PreferredDeviceName { get; set; } = "Windows Default Playback Device";
     public bool StartOnWindowsStartup { get; set; } = false;
     public bool AutoStartStreamOnLaunch { get; set; } = false;
+    public bool AutoStartAfterWake { get; set; } = true;
     public bool StartMinimizedToTray { get; set; } = false;
     public bool MinimizeToTrayOnClose { get; set; } = true;
     public bool ShowNotifications { get; set; } = true;
     public bool NotifyOnStartStop { get; set; } = true;
     public bool NotifyOnError { get; set; } = true;
     public bool AutoReconnectOnDeviceAvailable { get; set; } = true;
-    public bool AutoPauseOnOtherAudio { get; set; } = false;
+    public bool AutoAllowTrustedConnections { get; set; } = true;
+    public bool AutoPauseOnOtherAudio { get; set; } = true;
     public bool AlwaysKeepStreamActive { get; set; } = true;
     public bool CallProtectionMode { get; set; } = true;
     public bool PreferBluetoothSoundbox { get; set; } = true;

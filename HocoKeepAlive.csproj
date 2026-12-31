@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net8.0-windows10.0.26100.0</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -25,6 +25,13 @@
     <!-- Test sources and web sources must be excluded from application compilation -->
     <Compile Remove="tests\**" />
     <Compile Remove="web\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="native\audio-core\target\x86_64-pc-windows-msvc\release\hoco_audio_core.dll"
+             Condition="Exists('native\audio-core\target\x86_64-pc-windows-msvc\release\hoco_audio_core.dll')"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,4 +1,4 @@
-name: Keep Alive — Single Windows Build & Release
+name: Keep Alive — Single Setup Installer
 
 on:
   push:
@@ -139,34 +139,19 @@ jobs:
           }
           Write-Host "SUCCESS: Windows Setup EXE generated at $setupExe ($($item.Length) bytes)."
 
-      - name: 11. Create portable ZIP and standalone EXE package
-        shell: pwsh
-        run: |
-          $ver = "$env:APP_VER"
-          New-Item -ItemType Directory -Force -Path "deliverables" | Out-Null
-          Copy-Item "publish/Keep Alive.exe" "deliverables/Keep-Alive-$ver.exe"
-          Compress-Archive -Path "publish/*" -DestinationPath "deliverables/Keep-Alive-Portable-$ver-win-x64.zip" -Force
-          if (!(Test-Path "deliverables/Keep-Alive-$ver.exe")) { throw "Standalone EXE missing." }
-          if (!(Test-Path "deliverables/Keep-Alive-Portable-$ver-win-x64.zip")) { throw "Portable ZIP missing." }
-
       - name: 12. Upload all Windows deliverables
         uses: actions/upload-artifact@v4.6.1
         with:
           name: Keep-Alive-Windows-v${{ env.APP_VER }}
-          path: |
-            installer-output/Keep-Alive-Setup-${{ env.APP_VER }}.exe
-            deliverables/Keep-Alive-${{ env.APP_VER }}.exe
-            deliverables/Keep-Alive-Portable-${{ env.APP_VER }}-win-x64.zip
+          path: installer-output/Keep-Alive-Setup-${{ env.APP_VER }}.exe
           if-no-files-found: error
           retention-days: 90
 
-      - name: 13. Auto Create/Update GitHub Release on Every Push
+      - name: 13. Auto Create/Update GitHub Release on trusted push or requested dispatch
+        if: github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.publish_release)
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            installer-output/Keep-Alive-Setup-${{ env.APP_VER }}.exe
-            deliverables/Keep-Alive-${{ env.APP_VER }}.exe
-            deliverables/Keep-Alive-Portable-${{ env.APP_VER }}-win-x64.zip
+          files: installer-output/Keep-Alive-Setup-${{ env.APP_VER }}.exe
           name: "Keep Alive v${{ env.APP_VER }} (Windows 11 / 10 Setup)"
           tag_name: "v${{ env.APP_VER }}"
           draft: false
