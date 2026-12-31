@@ -124,7 +124,7 @@ public sealed partial class MainForm : Form
         deviceCard.Controls.Add(_deviceSummary);
         var pair = MakeButton("Pair a device", SurfaceAlt, TextMain, 130, 36);
         pair.Location = new Point(492, 35);
-        pair.Click += (_, _) => _audio.LaunchAutoPairAssistant();
+        pair.Click += async (_, _) => await ShowPairingPickerAsync(pair);
         deviceCard.Controls.Add(pair);
         page.Controls.Add(deviceCard);
 
@@ -139,7 +139,7 @@ public sealed partial class MainForm : Form
     private void ShowDevices()
     {
         _content.Controls.Clear();
-        var page = Page("Bluetooth device", "Choose an available playback endpoint or open Windows pairing.");
+        var page = Page("Bluetooth device", "Choose a playback endpoint or pair a nearby Bluetooth device here.");
         var card = Card(0, 76, Math.Max(520, _content.ClientSize.Width - 24), 230);
         AddLabel(card, "PLAYBACK DEVICE", 22, 22, 8.5F, TextSoft, true);
         _devicePicker = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(22, 55), Width = Math.Max(350, card.ClientSize.Width - 60), Height = 34, BackColor = SurfaceAlt, ForeColor = TextMain, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 10) };
@@ -168,13 +168,13 @@ public sealed partial class MainForm : Form
         card.Controls.Add(save);
         var pair = MakeButton("Open Bluetooth pairing", SurfaceAlt, TextMain, 190, 40);
         pair.Location = new Point(204, 111);
-        pair.Click += (_, _) => _audio.LaunchAutoPairAssistant();
+        pair.Click += async (_, _) => await ShowPairingPickerAsync(pair);
         card.Controls.Add(pair);
         var refresh = MakeButton("Refresh list", SurfaceAlt, TextMain, 120, 40);
         refresh.Location = new Point(22, 166);
         refresh.Click += (_, _) => ShowDevices();
         card.Controls.Add(refresh);
-        AddLabel(card, "New devices must be paired and approved in Windows Bluetooth settings.", 160, 177, 8.5F, TextSoft);
+        AddLabel(card, "Pairing opens in a Windows flyout inside this app.", 160, 177, 8.5F, TextSoft);
         page.Controls.Add(card);
         _content.Controls.Add(page);
     }
@@ -244,6 +244,37 @@ public sealed partial class MainForm : Form
         parent.Controls.Add(heading);
         parent.Controls.Add(detail);
         parent.Controls.Add(toggle);
+    }
+
+    private async Task ShowPairingPickerAsync(Button anchorButton)
+    {
+        var screenBounds = anchorButton.RectangleToScreen(anchorButton.ClientRectangle);
+        var anchor = new Windows.Foundation.Rect(
+            screenBounds.Left, screenBounds.Top,
+            Math.Max(1, screenBounds.Width), Math.Max(1, screenBounds.Height));
+
+        anchorButton.Enabled = false;
+        try
+        {
+            var result = await BluetoothPairingPicker.ShowAsync(anchor);
+            if (!IsDisposed)
+            {
+                MessageBox.Show(this, result, "Bluetooth pairing",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                if (result.StartsWith("Successfully paired", StringComparison.Ordinal))
+                    ShowDevices();
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!IsDisposed)
+                MessageBox.Show(this, "Could not open the Bluetooth picker: " + ex.Message,
+                    "Bluetooth pairing", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        finally
+        {
+            if (!IsDisposed) anchorButton.Enabled = true;
+        }
     }
 
     private void Save() => _settings.Save();
