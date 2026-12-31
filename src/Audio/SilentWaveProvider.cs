@@ -3,13 +3,13 @@ using NAudio.Wave;
 namespace HocoKeepAlive.Audio;
 
 /// <summary>
-/// Provides a continuous 48,000 Hz, 16-bit stereo stream of digital silence with optional
-/// sub-audible 1-LSB dither (-90.3 dB) to keep Bluetooth speaker DSPs and amplifiers awake.
-/// Extremely low CPU and memory overhead; zero dynamic allocations in the callback.
+/// Generates a continuous, effectively inaudible 18 kHz reference signal at 1-LSB amplitude.
+/// The stream carries real PCM frames so the Bluetooth playback endpoint does not go idle.
+/// No microphone capture is opened by this provider.
 /// </summary>
 public sealed class SilentWaveProvider : IWaveProvider
 {
-    private int _sampleCounter;
+    private long _sampleIndex;
     public WaveFormat WaveFormat { get; }
     public bool UseAntiSleepDither { get; set; } = true;
 
@@ -23,28 +23,26 @@ public sealed class SilentWaveProvider : IWaveProvider
     {
         ArgumentNullException.ThrowIfNull(buffer);
         if (offset < 0 || count < 0 || offset + count > buffer.Length)
-        {
             throw new ArgumentOutOfRangeException(nameof(offset), "Invalid buffer offset or count specified.");
-        }
 
-        // Fill buffer slice with digital silence
         Array.Clear(buffer, offset, count);
+        if (!UseAntiSleepDither)
+            return count;
 
-        if (UseAntiSleepDither)
+        // 18 kHz square reference at +/-1 PCM least-significant bit (~-90 dBFS).
+        // At this level it is effectively silent while ensuring non-zero PCM frames.
+        int bytesPerFrame = WaveFormat.BlockAlign;
+        int frames = count / bytesPerFrame;
+        for (int frame = 0; frame < frames; frame++)
         {
-            // Inject sub-audible 1-LSB dither (amplitude 1 out of 32768, -90.3 dB).
-            // Completely inaudible to human ears, but signals continuous PCM audio traffic
-            // to Bluetooth hardware DSPs (Jerry/JL/Realtek/CSR) so they never trigger auto-sleep or disconnect.
-            int sampleCount = count / 2;
-            for (int i = 0; i < sampleCount; i += 4)
+            long sample = _sampleIndex++;
+            short value = ((sample % Math.Max(2, WaveFormat.SampleRate / 18000)) < 1) ? (short)1 : (short)-1;
+            int frameOffset = offset + frame * bytesPerFrame;
+            for (int channel = 0; channel < WaveFormat.Channels; channel++)
             {
-                short dither = (_sampleCounter++ % 2 == 0) ? (short)1 : (short)-1;
-                int byteOffset = offset + (i * 2);
-                if (byteOffset + 1 < offset + count)
-                {
-                    buffer[byteOffset] = (byte)(dither & 0xFF);
-                    buffer[byteOffset + 1] = (byte)((dither >> 8) & 0xFF);
-                }
+                int sampleOffset = frameOffset + channel * 2;
+                buffer[sampleOffset] = (byte)(value & 0xFF);
+                buffer[sampleOffset + 1] = (byte)((value >> 8) & 0xFF);
             }
         }
 
