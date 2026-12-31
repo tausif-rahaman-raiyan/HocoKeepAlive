@@ -21,6 +21,7 @@ public sealed class KeepAliveContext : ApplicationContext
     private DateTime _lastErrorToastUtc = DateTime.MinValue;
     private DateTime _lastStopToastUtc = DateTime.MinValue;
     private AudioEngineState _previousEngineState = AudioEngineState.Stopped;
+    private bool _wasActiveBeforeSleep;
 
     public KeepAliveContext(bool startMinimized)
     {
@@ -84,6 +85,7 @@ public sealed class KeepAliveContext : ApplicationContext
         _tray.DoubleClick += (_, _) => ShowPage("Dashboard");
 
         _audioService.StateChanged += OnAudioStateChanged;
+        Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
         if (_settings.ShowNotifications)
         {
@@ -131,6 +133,26 @@ public sealed class KeepAliveContext : ApplicationContext
         _mainForm.WindowState = FormWindowState.Normal;
         _mainForm.BringToFront();
         _mainForm.Activate();
+    }
+
+    private async void OnPowerModeChanged(object? sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+    {
+        if (_isExiting) return;
+        if (e.Mode == Microsoft.Win32.PowerModes.Suspend)
+        {
+            var state = _audioService.State;
+            _wasActiveBeforeSleep = state is AudioEngineState.Running or AudioEngineState.PausedByOtherAudio or AudioEngineState.PausedByCallOrMic or AudioEngineState.Recovering or AudioEngineState.DeviceUnavailable;
+            LogService.Log(LogSeverity.Info, "Power", $"Windows suspending. Protection active before sleep: {_wasActiveBeforeSleep}.");
+            return;
+        }
+
+        if (e.Mode == Microsoft.Win32.PowerModes.Resume && _settings.AutoStartAfterWake && _wasActiveBeforeSleep)
+        {
+            _wasActiveBeforeSleep = false;
+            LogService.Log(LogSeverity.Info, "Power", "Windows resumed. Starting Bluetooth recovery.");
+            await Task.Delay(1800);
+            if (!_isExiting) _audioService.Start();
+        }
     }
 
     private void OnBluetoothAvailabilityChanged(bool available, AudioDeviceInfo? device)
@@ -252,6 +274,7 @@ public sealed class KeepAliveContext : ApplicationContext
 
         LogService.Log(LogSeverity.Info, "Lifecycle", "Application exiting cleanly.");
 
+        Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _bluetoothMonitor.AvailabilityChanged -= OnBluetoothAvailabilityChanged;
         _bluetoothMonitor.Dispose();
         _audioService.Stop();
@@ -272,6 +295,7 @@ public sealed class KeepAliveContext : ApplicationContext
         if (disposing)
         {
             _audioService.StateChanged -= OnAudioStateChanged;
+            Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
             _bluetoothMonitor.AvailabilityChanged -= OnBluetoothAvailabilityChanged;
             _bluetoothMonitor.Dispose();
             _audioService.Dispose();
