@@ -19,6 +19,7 @@ public sealed class AppSettings
     public bool NotifyOnStartStop { get; set; } = true;
     public bool NotifyOnError { get; set; } = true;
     public bool AutoReconnectOnDeviceAvailable { get; set; } = true;
+    public bool AutoAllowTrustedConnections { get; set; } = true;
     public bool AutoPauseOnOtherAudio { get; set; } = true;
     public bool AlwaysKeepStreamActive { get; set; } = true;
     public bool CallProtectionMode { get; set; } = true;
