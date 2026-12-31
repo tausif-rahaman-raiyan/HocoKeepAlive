@@ -184,7 +184,7 @@ public sealed partial class MainForm : Form
         var page = Page("Preferences", "Connection and startup behaviour.");
         var card = Card(0, 76, 650, 290);
         AddToggle(card, "Allow trusted paired device connections", "Reconnect only to devices already paired and trusted by Windows.", 22, 22,
-            _settings.AutoReconnectOnDeviceAvailable, value => { _settings.AutoReconnectOnDeviceAvailable = value; _audio.AutoReconnect = value; Save(); });
+            _settings.AutoAllowTrustedConnections, value => { _settings.AutoAllowTrustedConnections = value; Save(); });
         AddToggle(card, "Auto-reconnect", "Retry the selected device when its playback endpoint returns.", 22, 108,
             _settings.AutoReconnectOnDeviceAvailable, value => { _settings.AutoReconnectOnDeviceAvailable = value; _audio.AutoReconnect = value; Save(); });
         AddToggle(card, "Start with Windows", "Launch Keep Alive in the notification area.", 22, 194,
