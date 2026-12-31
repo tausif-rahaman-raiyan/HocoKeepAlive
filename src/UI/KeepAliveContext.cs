@@ -135,7 +135,7 @@ public sealed class KeepAliveContext : ApplicationContext
 
     private void OnBluetoothAvailabilityChanged(bool available, AudioDeviceInfo? device)
     {
-        if (_isExiting || !available) return;
+        if (_isExiting || !available || !_settings.AutoAllowTrustedConnections || !_settings.AutoReconnectOnDeviceAvailable) return;
 
         // Recover only when the user had already enabled Keep-Alive and the audio
         // engine is waiting on a missing endpoint. Presence monitoring never starts
