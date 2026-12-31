@@ -89,6 +89,22 @@ public sealed partial class MainForm : Form
         panel.Controls.Add(button);
     }
 
+    public void NavigateTo(string page)
+    {
+        switch (page?.Trim().ToLowerInvariant())
+        {
+            case "bluetooth":
+            case "bluetooth device": ShowDevices(); break;
+            case "protection":
+            case "audio":
+            case "audio & microphone": ShowProtection(); break;
+            case "settings":
+            case "preferences":
+            case "automation": ShowPreferences(); break;
+            default: ShowOverview(); break;
+        }
+    }
+
     private void ShowOverview()
     {
         _content.Controls.Clear();
